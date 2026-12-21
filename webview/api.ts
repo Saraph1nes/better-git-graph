@@ -9,6 +9,7 @@ export interface ViewState {
 interface State {
   current: string;
   split: number;
+  lang?: "zh" | "en";
   views: Record<string, ViewState>;
 }
 declare function acquireVsCodeApi(): {
@@ -43,6 +44,12 @@ export function request<T>(request: Request): Promise<T> {
 window.addEventListener("message", ({ data }) => {
   if (data.refresh) {
     window.dispatchEvent(new Event("rescan"));
+    return;
+  }
+  if (data.scanProgress) {
+    window.dispatchEvent(
+      new CustomEvent("scanProgress", { detail: data.scanProgress }),
+    );
     return;
   }
   const callback = pending.get(data.id);

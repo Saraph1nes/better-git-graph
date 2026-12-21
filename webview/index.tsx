@@ -7,28 +7,82 @@ import {
   RefreshCw,
   ListRestart,
   GitBranch,
+  Settings2,
 } from "lucide-react";
 import { request, state, persist, initial } from "./api";
-import type { History, Info, Repo, Filters } from "../extension/types";
+import { dictionaries, LangContext, useI18n, type Lang } from "./i18n";
+import type {
+  Commit,
+  CommitAction,
+  History,
+  Info,
+  Repo,
+  Filters,
+} from "../extension/types";
 import { HistoryList } from "./History";
 import { SearchSelect } from "./SearchSelect";
 import { Logs } from "./Logs";
 import { Details } from "./Details";
 import "./style.css";
 
+function defaultLang(): Lang {
+  if (state.lang === "zh" || state.lang === "en") return state.lang;
+  return navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
+}
+
 function App() {
+  const [lang, setLangState] = useState<Lang>(defaultLang);
+  const setLang = (next: Lang) => {
+    setLangState((state.lang = next));
+    persist();
+  };
+  useEffect(() => {
+    let active = true;
+    const onMsg = ({ data }: MessageEvent) => {
+      if (data?.lang === "zh" || data?.lang === "en") {
+        setLangState((state.lang = data.lang));
+        persist();
+      }
+    };
+    window.addEventListener("message", onMsg);
+    request<Lang>({ method: "getLang" })
+      .then((value) => {
+        if (!active) return;
+        if (value === "zh" || value === "en") {
+          setLangState((state.lang = value));
+          persist();
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      window.removeEventListener("message", onMsg);
+    };
+  }, []);
+  const t = dictionaries[lang];
   const [logs, setLogs] = useState(false);
   const [repos, setRepos] = useState<Repo[]>([]);
   const [current, setCurrent] = useState(state.current);
   const [error, setError] = useState("");
   const [scanning, setScanning] = useState(true);
+  const [scanName, setScanName] = useState("");
+  const [scanFound, setScanFound] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [version, setVersion] = useState(0);
   useEffect(() => {
     let ignore = false;
     const rescan = () => setRefresh((r) => r + 1);
+    const onScan = (event: Event) => {
+      const detail = (event as CustomEvent<{ name?: string; found?: number }>)
+        .detail;
+      if (detail?.name) setScanName(detail.name);
+      if (typeof detail?.found === "number") setScanFound(detail.found);
+    };
     window.addEventListener("rescan", rescan);
+    window.addEventListener("scanProgress", onScan);
     setScanning(true);
+    setScanName("");
+    setScanFound(0);
     setError("");
     request<Repo[]>({ method: "scan" })
       .then((results) => {
@@ -49,41 +103,50 @@ function App() {
     return () => {
       ignore = true;
       window.removeEventListener("rescan", rescan);
+      window.removeEventListener("scanProgress", onScan);
     };
   }, [refresh]);
   const reload = () => setRefresh((r) => r + 1);
   if (!repos.length || error)
     return (
-      <div className="empty">
-        <GitBranch size={24} />
-        <span>
-          {error ||
-            (scanning
-              ? "Finding Git repositories…"
-              : "Open a trusted folder containing a Git repository.")}
-        </span>
-        {!scanning && (
-          <button className="outline" onClick={reload}>
-            <RefreshCw />
-            Refresh repositories
-          </button>
-        )}
-      </div>
+      <LangContext.Provider value={{ lang, setLang, t }}>
+        <div className="empty">
+          <GitBranch size={24} />
+          <span>
+            {error || (scanning ? t.findingRepos : t.openTrustedFolder)}
+          </span>
+          {scanning && !error && scanName && (
+            <span className="scan-progress" title={scanName}>
+              {t.scanningRepo} {scanName}
+              {scanFound > 0 ? ` · ${t.foundRepos} ${scanFound}` : ""}
+            </span>
+          )}
+          {!scanning && (
+            <button className="outline" onClick={reload}>
+              <RefreshCw />
+              {t.refreshRepos}
+            </button>
+          )}
+        </div>
+      </LangContext.Provider>
     );
   return (
-    <Workspace
-      key={current + ":" + version}
-      repos={repos}
-      repo={current}
-      switchRepo={(id) => {
-        setCurrent((state.current = id));
-        persist();
-      }}
-      scanning={scanning}
-      refresh={reload}
-      logs={logs}
-      setLogs={setLogs}
-    />
+    <LangContext.Provider value={{ lang, setLang, t }}>
+      <Workspace
+        key={current + ":" + version}
+        repos={repos}
+        repo={current}
+        switchRepo={(id) => {
+          setCurrent((state.current = id));
+          persist();
+        }}
+        scanning={scanning}
+        scanName={scanName}
+        refresh={reload}
+        logs={logs}
+        setLogs={setLogs}
+      />
+    </LangContext.Provider>
   );
 }
 
@@ -92,6 +155,7 @@ type Props = {
   repos: Repo[];
   switchRepo: (repo: string) => void;
   scanning: boolean;
+  scanName: string;
   refresh: () => void;
   logs: boolean;
   setLogs: (value: boolean) => void;
@@ -101,10 +165,12 @@ function Workspace({
   repos,
   switchRepo,
   scanning,
+  scanName,
   refresh,
   logs,
   setLogs,
 }: Props) {
+  const { t } = useI18n();
   const view = (state.views[repo] ??= {
     filters: initial,
     selected: "",
@@ -196,29 +262,42 @@ function Workspace({
               setLeft(!left);
               setRight(true);
             }}
-            title={left ? "Collapse Git Log" : "Expand Git Log"}
+            title={left ? t.collapseGitLog : t.expandGitLog}
           >
             {left ? <ChevronDown /> : <ChevronRight />}
-            {left && "Git Log"}
+            {left && t.gitLog}
           </button>
           {left && (
-            <button
-              title="Refresh repositories and history"
-              disabled={scanning}
-              onClick={refresh}
-            >
-              <RefreshCw className={scanning ? "spin" : ""} />
-            </button>
+            <div className="header-actions">
+              {scanning && scanName && (
+                <span className="scan-live truncate" title={scanName}>
+                  {scanName}
+                </span>
+              )}
+              <button
+                title={t.openSettings}
+                onClick={() => request({ method: "openSettings" })}
+              >
+                <Settings2 />
+              </button>
+              <button
+                title={t.refreshTooltip}
+                disabled={scanning}
+                onClick={refresh}
+              >
+                <RefreshCw className={scanning ? "spin" : ""} />
+              </button>
+            </div>
           )}
         </header>
         {left && (
           <>
             <nav>
               <button aria-pressed={!logs} onClick={() => setLogs(false)}>
-                Git Log
+                {t.gitLog}
               </button>
               <button aria-pressed={logs} onClick={() => setLogs(true)}>
-                Better Git Graph Logs
+                {t.bggLogs}
               </button>
             </nav>
             {logs ? (
@@ -228,15 +307,15 @@ function Workspace({
                 <div className="filters">
                   <input
                     type="search"
-                    placeholder="Text or hash"
-                    aria-label="Search message or hash"
+                    placeholder={t.textOrHash}
+                    aria-label={t.searchMessageOrHash}
                     value={filters.query}
                     onChange={(e) => update({ query: e.target.value })}
                   />
                   <SearchSelect
                     className="repo"
-                    label="Repository"
-                    placeholder="Search repositories..."
+                    label={t.repository}
+                    placeholder={t.searchRepos}
                     value={repo}
                     options={repos.map((r) => ({
                       value: r.id,
@@ -245,11 +324,11 @@ function Workspace({
                     onChange={switchRepo}
                   />
                   <SearchSelect
-                    label="Branch"
-                    placeholder="Search branches..."
+                    label={t.branch}
+                    placeholder={t.searchBranches}
                     value={filters.branch}
                     options={[
-                      { value: "", label: "All branches" },
+                      { value: "", label: t.allBranches },
                       ...(info?.branches ?? []).map((value) => ({
                         value,
                         label: value.replace(/^refs\/(heads|remotes)\//, ""),
@@ -258,11 +337,11 @@ function Workspace({
                     onChange={(branch) => update({ branch })}
                   />
                   <SearchSelect
-                    label="Author"
-                    placeholder="Search users..."
+                    label={t.author}
+                    placeholder={t.searchUsers}
                     value={filters.author}
                     options={[
-                      { value: "", label: "All users" },
+                      { value: "", label: t.allUsers },
                       ...(info?.authors ?? []).map((value) => ({
                         value,
                         label: value,
@@ -271,30 +350,30 @@ function Workspace({
                     onChange={(author) => update({ author })}
                   />
                   <SearchSelect
-                    label="Time"
-                    placeholder="Search time ranges..."
+                    label={t.time}
+                    placeholder={t.searchTimeRanges}
                     value={String(filters.days)}
                     options={[
-                      { value: "0", label: "Any time" },
-                      { value: "1", label: "Last 24h" },
-                      { value: "7", label: "Last week" },
-                      { value: "30", label: "Last month" },
-                      { value: "365", label: "Last year" },
+                      { value: "0", label: t.anyTime },
+                      { value: "1", label: t.last24h },
+                      { value: "7", label: t.lastWeek },
+                      { value: "30", label: t.lastMonth },
+                      { value: "365", label: t.lastYear },
                     ]}
                     onChange={(days) => update({ days: Number(days) })}
                   />
                   <input
                     type="search"
                     placeholder="src/"
-                    title="File or directory relative to repository"
-                    aria-label="Path"
+                    title={t.pathTitle}
+                    aria-label={t.pathLabel}
                     value={filters.path}
                     onChange={(e) => update({ path: e.target.value })}
                   />
                   {info && (
                     <button
                       className="branch"
-                      title={"Filter current branch · " + info.current}
+                      title={t.filterCurrentBranch + " · " + info.current}
                       aria-pressed={filters.branch === currentBranch}
                       disabled={!info.branches.includes(currentBranch)}
                       onClick={() =>
@@ -311,7 +390,7 @@ function Workspace({
                     </button>
                   )}
                   <button
-                    title="Reset filters"
+                    title={t.resetFilters}
                     className="reset"
                     disabled={!active}
                     onClick={() => update(initial)}
@@ -335,18 +414,28 @@ function Workspace({
                       if (!pending)
                         setLimit((view.limit = Math.min(limit + 500, 10000)));
                     }}
+                    onCommitAction={(commit: Commit, action: CommitAction) => {
+                      setError("");
+                      request({
+                        method: "commitAction",
+                        repo,
+                        hash: commit.hash,
+                        action,
+                        parents: commit.parents,
+                      }).catch((e) => setError(e.message));
+                    }}
                   />
                 ) : (
                   !pending &&
                   !error && (
                     <div className="empty">
-                      {active ? "No matching commits." : "No commits yet."}
+                      {active ? t.noMatchingCommits : t.noCommitsYet}
                       {active && (
                         <button
                           className="outline"
                           onClick={() => update(initial)}
                         >
-                          Clear filters
+                          {t.clearFilters}
                         </button>
                       )}
                     </div>
@@ -381,17 +470,17 @@ function Workspace({
               setRight(!right);
               setLeft(true);
             }}
-            title={right ? "Collapse Commit Details" : "Expand Commit Details"}
+            title={right ? t.collapseDetails : t.expandDetails}
           >
             {right ? <ChevronDown /> : <ChevronRight />}
-            {right && "Commit Details"}
+            {right && t.commitDetails}
           </button>
         </header>
         {right &&
           (selected ? (
             <Details key={selected} hash={selected} repo={repo} />
           ) : (
-            <div className="empty">Select a commit</div>
+            <div className="empty">{t.selectCommit}</div>
           ))}
       </section>
     </main>

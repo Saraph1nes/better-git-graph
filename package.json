@@ -61,6 +61,86 @@
           "contextualTitle": "Better Git Graph"
         }
       ]
+    },
+    "configuration": {
+      "title": "Better Git Graph",
+      "properties": {
+        "betterGitGraph.language": {
+          "type": "string",
+          "enum": ["auto", "zh", "en"],
+          "default": "auto",
+          "description": "UI language for Better Git Graph (auto, zh, en)."
+        },
+        "betterGitGraph.ai.model": {
+          "type": "string",
+          "enum": [
+            "vscode",
+            "deepseek/deepseek-flash",
+            "deepseek/deepseek-v4-pro",
+            "openai/gpt-6-luna",
+            "openai/gpt-6.1-terra",
+            "openai/gpt-6.2-sol",
+            "openai/gpt-6.3-astra",
+            "anthropic/claude-haiku-5-5",
+            "anthropic/claude-sonnet-5-5",
+            "anthropic/claude-opus-5-5",
+            "anthropic/claude-fable-5-2",
+            "gemini/gemini-3.5-flash-lite",
+            "gemini/gemini-helium",
+            "gemini/gemini-4-neon",
+            "gemini/gemini-4-carbon",
+            "qwen/qwen3.8-flash",
+            "qwen/qwen3.7-plus",
+            "qwen/qwen4-max",
+            "kimi/kimi-k3",
+            "kimi/kimi-k3.1-pro",
+            "kimi/kimi-k3.1-pro-highspeed",
+            "glm/glm-5.3-flash",
+            "glm/glm-5.3-flashx",
+            "glm/glm-5.3",
+            "glm/glm-5.4"
+          ],
+          "enumDescriptions": [
+            "VS Code built-in chat provider",
+            "DeepSeek · V4.1 Flash",
+            "DeepSeek · V4 Pro",
+            "OpenAI · GPT-6 Luna",
+            "OpenAI · GPT-6.1 Terra",
+            "OpenAI · GPT-6.2 Sol",
+            "OpenAI · GPT-6.3 Astra",
+            "Anthropic Claude · Haiku 5.5",
+            "Anthropic Claude · Sonnet 5.5",
+            "Anthropic Claude · Opus 5.5",
+            "Anthropic Claude · Fable 5.2",
+            "Google Gemini · 3.5 Flash-Lite",
+            "Google Gemini · Helium",
+            "Google Gemini · 4 Neon",
+            "Google Gemini · 4 Carbon",
+            "Qwen (通义千问) · qwen3.8-flash",
+            "Qwen (通义千问) · qwen3.7-plus",
+            "Qwen (通义千问) · qwen4-max",
+            "Kimi (Moonshot) · kimi-k3",
+            "Kimi (Moonshot) · kimi-k3.1-pro",
+            "Kimi (Moonshot) · kimi-k3.1-pro-highspeed",
+            "GLM (智谱) · glm-5.3-flash",
+            "GLM (智谱) · glm-5.3-flashx",
+            "GLM (智谱) · glm-5.3",
+            "GLM (智谱) · glm-5.4"
+          ],
+          "default": "vscode",
+          "description": "AI provider and model used to explain commits."
+        },
+        "betterGitGraph.ai.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "API key for the selected AI model."
+        },
+        "betterGitGraph.ai.skipExplainConfirm": {
+          "type": "boolean",
+          "default": false,
+          "description": "Skip the confirmation dialog before sending commit metadata to the AI model."
+        }
+      }
     }
   },
   "scripts": {

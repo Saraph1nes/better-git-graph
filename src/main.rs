@@ -4,11 +4,11 @@ use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, VecDeque},
     fs, io,
     path::PathBuf,
     process::{Command, Output},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 #[derive(Deserialize)]
@@ -112,18 +112,36 @@ fn git(args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&data.stdout).into_owned())
 }
 
-// Do not stop at the first .git. Submodules and linked worktrees use a file.
+fn emit_scan(path: &PathBuf, found: usize) {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.to_string_lossy().into_owned());
+    eprintln!(
+        "BGG_SCAN {}",
+        json!({ "name": name, "path": path.to_string_lossy(), "found": found })
+    );
+}
+
+// Breadth-first walk so parent and sibling repositories are discovered before
+// deeply nested ones. Do not stop at the first .git: submodules and linked
+// worktrees use a file, and nested repositories still need to be found.
 fn scan(roots: Vec<PathBuf>) -> Result<Value> {
-    let mut pending = Vec::new();
+    let mut pending = VecDeque::new();
     for root in roots {
-        pending.push(root.canonicalize()?);
+        pending.push_back(root.canonicalize()?);
     }
     let mut visited = BTreeSet::new();
     let mut repos = BTreeSet::new();
     let mut last_error = None;
-    while let Some(dir) = pending.pop() {
+    let mut last_emit = Instant::now() - Duration::from_millis(80);
+    while let Some(dir) = pending.pop_front() {
         if !visited.insert(dir.clone()) {
             continue;
+        }
+        if last_emit.elapsed() >= Duration::from_millis(50) {
+            emit_scan(&dir, repos.len());
+            last_emit = Instant::now();
         }
         if dir.join(".git").exists() {
             let result = execute_git(&["rev-parse", "--show-toplevel"], Some(&dir))?;
@@ -133,6 +151,8 @@ fn scan(roots: Vec<PathBuf>) -> Result<Value> {
                 );
                 if root.canonicalize().ok().as_ref() == Some(&dir) {
                     repos.insert(dir.clone());
+                    emit_scan(&dir, repos.len());
+                    last_emit = Instant::now();
                 } else {
                     last_error = Some(format!("Unexpected Git root: {}", root.display()));
                 }
@@ -152,7 +172,7 @@ fn scan(roots: Vec<PathBuf>) -> Result<Value> {
                     ".git" | "node_modules" | "target" | ".venv" | ".next" | ".cache" | "dist"
                     | "vendor-cache",
                 ) => continue,
-                _ => pending.push(entry.path()),
+                _ => pending.push_back(entry.path()),
             }
         }
     }

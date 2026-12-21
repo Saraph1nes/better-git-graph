@@ -1,25 +1,56 @@
 export const providers = {
+  deepseek: {
+    label: "DeepSeek",
+    base: "https://api.deepseek.com",
+    model: "deepseek-flash",
+    models: ["deepseek-flash", "deepseek-v4-pro"],
+  },
   openai: {
     label: "OpenAI",
     base: "https://api.openai.com/v1",
     model: "gpt-6.1-terra",
+    models: ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra"],
   },
   anthropic: {
     label: "Anthropic Claude",
     base: "https://api.anthropic.com/v1",
-    model: "claude-haiku-4-5-20251001",
+    model: "claude-haiku-5-5",
+    models: [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-5",
+      "claude-opus-5-5",
+      "claude-fable-5-2",
+    ],
   },
   gemini: {
     label: "Google Gemini",
     base: "https://generativelanguage.googleapis.com/v1beta/openai",
     model: "gemini-helium",
+    models: [
+      "gemini-3.5-flash-lite",
+      "gemini-helium",
+      "gemini-4-neon",
+      "gemini-4-carbon",
+    ],
   },
-  deepseek: {
-    label: "DeepSeek",
-    base: "https://api.deepseek.com",
-    model: "deepseek-flash",
+  qwen: {
+    label: "Qwen (通义千问)",
+    base: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    model: "qwen3.7-plus",
+    models: ["qwen3.8-flash", "qwen3.7-plus", "qwen4-max"],
   },
-  compatible: { label: "OpenAI-compatible", base: "", model: "" },
+  kimi: {
+    label: "Kimi (Moonshot)",
+    base: "https://api.moonshot.cn/v1",
+    model: "kimi-k3.1-pro",
+    models: ["kimi-k3", "kimi-k3.1-pro", "kimi-k3.1-pro-highspeed"],
+  },
+  glm: {
+    label: "GLM (智谱)",
+    base: "https://open.bigmodel.cn/api/paas/v4",
+    model: "glm-5.3-flash",
+    models: ["glm-5.3-flash", "glm-5.3-flashx", "glm-5.3", "glm-5.4"],
+  },
 };
 export type Provider = keyof typeof providers;
 export type Profile = { provider: Provider; base: string; model: string };
@@ -44,7 +75,7 @@ export function apiBase(value: string) {
 export async function complete(profile: Profile, key: string, prompt: string) {
   const { provider, model } = profile;
   const base = apiBase(profile.base);
-  if (provider !== "compatible" && base !== providers[provider].base)
+  if (base !== providers[provider].base)
     throw Error("Unexpected endpoint. Configure the provider again.");
   const claude = provider === "anthropic";
   const url = base + (claude ? "/messages" : "/chat/completions");

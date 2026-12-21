@@ -1,7 +1,9 @@
 import { useState, useLayoutEffect, useRef } from "react";
-import type { Lane, History } from "../extension/types";
+import type { Commit, CommitAction, Lane, History } from "../extension/types";
 import type { ViewState } from "./api";
 import { persist } from "./api";
+import { CommitContextMenu } from "./CommitContextMenu";
+import { useI18n } from "./i18n";
 
 const height = 28;
 const colors = [
@@ -84,11 +86,25 @@ interface Props {
   selected: string;
   select: (hash: string) => void;
   more: () => void;
+  onCommitAction: (commit: Commit, action: CommitAction) => void;
 }
-export function HistoryList({ data, view, selected, select, more }: Props) {
+export function HistoryList({
+  data,
+  view,
+  selected,
+  select,
+  more,
+  onCommitAction,
+}: Props) {
+  const { t } = useI18n();
   const element = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState(view.scroll);
   const [size, setSize] = useState(560);
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    commit: Commit;
+  } | null>(null);
   useLayoutEffect(() => {
     const el = element.current!;
     el.scrollTop = view.scroll;
@@ -99,12 +115,29 @@ export function HistoryList({ data, view, selected, select, more }: Props) {
   const start = Math.max(0, Math.floor(scroll / height) - 6);
   const end = Math.ceil((scroll + size) / height) + 6;
   const { rows, graph } = data;
+  const scrollToIndex = (index: number) => {
+    const el = element.current;
+    if (!el || index < 0 || index >= rows.length) return;
+    if (index * height < el.scrollTop) el.scrollTop = index * height;
+    if ((index + 1) * height > el.scrollTop + size)
+      el.scrollTop = (index + 1) * height - size;
+  };
+  const jumpToHash = (hash: string) => {
+    const index = rows.findIndex((r) => r.hash === hash);
+    if (index === -1) return;
+    select(hash);
+    scrollToIndex(index);
+  };
+  const childOf = (hash: string) =>
+    rows.find((r) => r.parents.includes(hash))?.hash;
+  const parentOf = (commit: Commit) =>
+    commit.parents.find((p) => rows.some((r) => r.hash === p));
   return (
     <div
       className="history"
       tabIndex={0}
       role="listbox"
-      aria-label="Commits"
+      aria-label={t.commitsLabel}
       ref={element}
       onScroll={(e) => {
         setScroll((view.scroll = e.currentTarget.scrollTop));
@@ -150,17 +183,22 @@ export function HistoryList({ data, view, selected, select, more }: Props) {
                 c.hash
               }
               onClick={() => select(c.hash)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                select(c.hash);
+                setMenu({ x: e.clientX, y: e.clientY, commit: c });
+              }}
             >
               <Graph row={graph[i]} />
               {c.refs && (
                 <RefLabels refs={c.refs} branch={view.filters.branch} />
               )}
               {c.parents.length > 1 && (
-                <span className="merge" title="Merge">
+                <span className="merge" title={t.mergeTitle}>
                   M
                 </span>
               )}
-              <span className="truncate">{c.subject || "(no subject)"}</span>
+              <span className="truncate">{c.subject || t.noSubject}</span>
             </div>
           );
         })}
@@ -168,13 +206,30 @@ export function HistoryList({ data, view, selected, select, more }: Props) {
       {data.more &&
         (view.limit < 10000 ? (
           <button className="more" onClick={more}>
-            Load more commits
+            {t.loadMoreCommits}
           </button>
         ) : (
-          <p>
-            Showing 10,000 commits. Narrow your search to see earlier history.
-          </p>
+          <p>{t.maxCommitsHint}</p>
         ))}
+      {menu && (
+        <CommitContextMenu
+          x={menu.x}
+          y={menu.y}
+          commit={menu.commit}
+          hasChild={Boolean(childOf(menu.commit.hash))}
+          hasParent={Boolean(parentOf(menu.commit))}
+          onAction={(action) => onCommitAction(menu.commit, action)}
+          onGoToChild={() => {
+            const target = childOf(menu.commit.hash);
+            if (target) jumpToHash(target);
+          }}
+          onGoToParent={() => {
+            const target = parentOf(menu.commit);
+            if (target) jumpToHash(target);
+          }}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }

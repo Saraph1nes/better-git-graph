@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { ExternalLink, ListX } from "lucide-react";
 import { request } from "./api";
 import type { GitEntry } from "../extension/types";
+import { useI18n } from "./i18n";
 
 // Buffer events while the history view is active, without rerendering the graph.
 let entries: GitEntry[] = [];
@@ -20,31 +21,32 @@ function subscribe(listener: () => void) {
   };
 }
 export function Logs() {
+  const { t } = useI18n();
   const rows = useSyncExternalStore(subscribe, () => entries);
   return (
     <>
       <div className="logTools">
-        <span>Recent commands · {rows.length}</span>
+        <span>
+          {t.recentCommands} · {rows.length}
+        </span>
         <button
-          title="Open VS Code Output"
+          title={t.openOutput}
           onClick={() => request({ method: "output" })}
         >
           <ExternalLink />
-          Output
+          {t.output}
         </button>
         <button
-          title="Clear panel logs"
+          title={t.clearPanelLogs}
           disabled={!rows.length}
           onClick={() => update([])}
         >
           <ListX />
-          Clear
+          {t.clear}
         </button>
       </div>
-      <div className="traces" tabIndex={0} aria-label="Git commands">
-        {rows.length === 0 && (
-          <p>Refresh or select a commit to see Git commands.</p>
-        )}
+      <div className="traces" tabIndex={0} aria-label={t.gitCommandsLabel}>
+        {rows.length === 0 && <p>{t.noLogsYet}</p>}
         {rows.map((row, i) => (
           <article
             key={rows.length - i + "-" + row.time + "-" + row.operation}

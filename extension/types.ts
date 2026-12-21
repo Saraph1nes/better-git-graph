@@ -28,17 +28,45 @@ export type Detail = Omit<Commit, "subject" | "refs"> & {
   email: string;
   files: Change[];
 };
+export type CommitAction =
+  | "copyHash"
+  | "createPatch"
+  | "cherryPick"
+  | "checkout"
+  | "compareWithLocal"
+  | "interactiveRebase"
+  | "reset"
+  | "revert"
+  | "newBranch"
+  | "newTag"
+  | "openRemote";
+
 export type Request =
-  | { method: "scan" | "output" | "configureAI" | "aiLabel" }
+  | { method: "scan" | "output" | "aiLabel" | "getLang" | "openSettings" }
   | { method: "info"; repo: string }
   | { method: "log"; repo: string; filters: Filters; limit: number }
-  | { method: "detail" | "explain"; repo: string; hash: string; parent: number }
+  | { method: "detail"; repo: string; hash: string; parent: number }
+  | {
+      method: "explain";
+      repo: string;
+      hash: string;
+      parent: number;
+      confirmed?: boolean;
+      remember?: boolean;
+    }
   | {
       method: "diff";
       repo: string;
       hash: string;
       parent: number;
       index: number;
+    }
+  | {
+      method: "commitAction";
+      repo: string;
+      hash: string;
+      action: CommitAction;
+      parents?: string[];
     };
 
 export type GitEntry = {

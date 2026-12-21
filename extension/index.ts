@@ -4,6 +4,7 @@ import { basename, relative, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 import { createAI } from "./ai";
+import { runCommitAction } from "./gitActions";
 import { traceEntry } from "./trace";
 import type { Request, Detail, Repo } from "./types";
 
@@ -11,13 +12,18 @@ export function activate(ctx: vscode.ExtensionContext) {
   const ai = createAI(ctx);
   let panel: vscode.Webview | undefined;
   let sequence = 0;
-  async function configureAI() {
-    if (await ai.configure()) {
-      void panel?.postMessage({ aiLabel: ai.current() });
-      void vscode.window.showInformationMessage(
-        "Better Git Graph · " + ai.current(),
-      );
-    }
+  function getLang(): "zh" | "en" {
+    const raw = vscode.workspace
+      .getConfiguration("betterGitGraph")
+      .get<string>("language", "auto");
+    if (raw === "zh" || raw === "en") return raw;
+    return vscode.env.language.toLowerCase().startsWith("zh") ? "zh" : "en";
+  }
+  async function openSettings() {
+    await vscode.commands.executeCommand(
+      "workbench.action.openSettings",
+      "@ext:Saraph1nes.better-git-graph",
+    );
   }
   const output = vscode.window.createOutputChannel("Better Git Graph", {
     log: true,
@@ -37,6 +43,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     operation: string,
   ): Promise<T> {
     const tracePrefix = "BGG_TRACE ";
+    const scanPrefix = "BGG_SCAN ";
     return new Promise((resolve, reject) => {
       const child = execFile(
         exe,
@@ -46,7 +53,7 @@ export function activate(ctx: vscode.ExtensionContext) {
           env: { ...process.env, BETTER_GIT_GRAPH_TRACE: "1" },
           encoding: "utf8",
           maxBuffer: 32 * 1024 * 1024,
-          timeout: 60000,
+          timeout: request.method === "scan" ? 180000 : 60000,
           windowsHide: true,
         },
         (err, out, stderr) => {
@@ -54,7 +61,10 @@ export function activate(ctx: vscode.ExtensionContext) {
           if (err) {
             const message = stderr
               .split(/\r?\n/)
-              .filter((line) => !line.startsWith(tracePrefix))
+              .filter(
+                (line) =>
+                  !line.startsWith(tracePrefix) && !line.startsWith(scanPrefix),
+              )
               .join("\n")
               .trim();
             return reject(
@@ -71,6 +81,15 @@ export function activate(ctx: vscode.ExtensionContext) {
       active.add(child);
       if (child.stderr)
         createInterface({ input: child.stderr }).on("line", (line) => {
+          if (line.startsWith(scanPrefix)) {
+            try {
+              const progress = JSON.parse(line.slice(scanPrefix.length));
+              void panel?.postMessage({ scanProgress: progress });
+            } catch {
+              /* ignore malformed progress */
+            }
+            return;
+          }
           if (!line.startsWith(tracePrefix)) return;
           const entry = traceEntry(
             line.slice(tracePrefix.length),
@@ -142,8 +161,9 @@ export function activate(ctx: vscode.ExtensionContext) {
       let allowed = new Set<string>();
       let generation = 0;
       async function dispatch(req: Request) {
-        if (req.method === "configureAI") return configureAI();
+        if (req.method === "openSettings") return openSettings();
         if (req.method === "aiLabel") return ai.current();
+        if (req.method === "getLang") return getLang();
         const operation = "#" + ++sequence + " " + req.method;
         if (req.method === "output") {
           output.show(true);
@@ -201,7 +221,21 @@ export function activate(ctx: vscode.ExtensionContext) {
             );
             if (req.method === "diff")
               return diff(repo, detail, req.parent, req.index, operation);
-            return ai.explain(detail);
+            return ai.explain(detail, {
+              confirmed: req.confirmed,
+              remember: req.remember,
+            });
+          }
+          case "commitAction": {
+            const res = await runCommitAction({
+              repo,
+              hash: req.hash,
+              action: req.action,
+              parents: req.parents,
+              snapshots,
+            });
+            if (res.refresh) void web.postMessage({ refresh: true });
+            return res;
           }
           default:
             throw Error("Unknown request");
@@ -211,6 +245,10 @@ export function activate(ctx: vscode.ExtensionContext) {
         generation++;
         allowed.clear();
         void web.postMessage({ refresh: true });
+      });
+      const onConfig = vscode.workspace.onDidChangeConfiguration((e) => {
+        if (!e.affectsConfiguration("betterGitGraph")) return;
+        void web.postMessage({ aiLabel: ai.current(), lang: getLang() });
       });
       const onMessage = web.onDidReceiveMessage(async ({ id, request }) => {
         try {
@@ -228,6 +266,7 @@ export function activate(ctx: vscode.ExtensionContext) {
       view.onDidDispose(() => {
         if (panel === web) panel = undefined;
         onFolders.dispose();
+        onConfig.dispose();
         onMessage.dispose();
       });
       web.options = { enableScripts: true, localResourceRoots: [assets] };
@@ -260,7 +299,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     vscode.window.registerWebviewViewProvider("betterGitGraph.log", provider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
-    vscode.commands.registerCommand("betterGitGraph.configureAI", configureAI),
+    vscode.commands.registerCommand("betterGitGraph.configureAI", openSettings),
     vscode.commands.registerCommand("betterGitGraph.clearAIKey", async () => {
       await ai.clearKey();
       void panel?.postMessage({ aiLabel: ai.current() });
