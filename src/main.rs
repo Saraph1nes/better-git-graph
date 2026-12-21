@@ -3,7 +3,13 @@ mod graph;
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::BTreeSet, fs, io, path::PathBuf, process::Command};
+use std::{
+    collections::BTreeSet,
+    fs, io,
+    path::PathBuf,
+    process::{Command, Output},
+    time::Instant,
+};
 
 #[derive(Deserialize)]
 #[serde(tag = "method", rename_all = "lowercase")]
@@ -65,11 +71,41 @@ fn command() -> Command {
     cmd
 }
 
+// Keep JSON results on stdout. Emit one diagnostic per actual Git invocation,
+// including failed probes. Never include stdout, stderr or the environment.
+fn execute_git(args: &[&str], directory: Option<&PathBuf>) -> Result<Output> {
+    let mut cmd = command();
+    if let Some(dir) = directory {
+        cmd.current_dir(dir);
+    }
+    let start = Instant::now();
+    let result = cmd.args(args).output();
+    if std::env::var_os("BETTER_GIT_GRAPH_TRACE").is_some() {
+        let argv: Vec<_> = cmd
+            .get_args()
+            .map(|arg| {
+                let text = arg.to_string_lossy();
+                if text.starts_with("--grep=") {
+                    "--grep=[hidden]".into()
+                } else if text.starts_with("--author=") {
+                    "--author=[hidden]".into()
+                } else {
+                    text
+                }
+            })
+            .collect();
+        let event = json!({
+            "args":argv,"dir":directory.map(|path|path.to_string_lossy()),
+            "duration":start.elapsed().as_millis(),
+            "exit":result.as_ref().ok().and_then(|out|out.status.code())
+        });
+        eprintln!("BGG_TRACE {event}");
+    }
+    result.context("Cannot run Git. Check your PATH.")
+}
+
 fn git(args: &[&str]) -> Result<String> {
-    let data = command()
-        .args(args)
-        .output()
-        .context("Cannot run Git. Check your PATH.")?;
+    let data = execute_git(args, None)?;
     if !data.status.success() {
         bail!("{}", String::from_utf8_lossy(&data.stderr).trim())
     }
@@ -90,11 +126,7 @@ fn scan(roots: Vec<PathBuf>) -> Result<Value> {
             continue;
         }
         if dir.join(".git").exists() {
-            let result = command()
-                .current_dir(&dir)
-                .args(["rev-parse", "--show-toplevel"])
-                .output()
-                .context("Cannot run Git. Check your PATH.")?;
+            let result = execute_git(&["rev-parse", "--show-toplevel"], Some(&dir))?;
             if result.status.success() {
                 let root = PathBuf::from(
                     String::from_utf8_lossy(&result.stdout).trim_end_matches(['\r', '\n']),

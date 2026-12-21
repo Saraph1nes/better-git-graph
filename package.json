@@ -1,7 +1,7 @@
 {
   "name": "better-git-graph",
   "displayName": "Better Git Graph",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Explore commit graphs, nested repositories and file diffs in the VS Code panel.",
   "publisher": "Saraph1nes",
   "license": "MIT",
@@ -33,6 +33,14 @@
       {
         "command": "betterGitGraph.open",
         "title": "Better Git Graph: Open Git Log"
+      },
+      {
+        "command": "betterGitGraph.configureAI",
+        "title": "Better Git Graph: Configure AI"
+      },
+      {
+        "command": "betterGitGraph.clearAIKey",
+        "title": "Better Git Graph: Delete API Key"
       }
     ],
     "viewsContainers": {

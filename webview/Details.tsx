@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import {
   CalendarDays,
   ChevronDown,
@@ -12,6 +12,7 @@ import {
   FolderOpen,
   GitCommitHorizontal,
   Sparkles,
+  Settings2,
   UserRound,
 } from "lucide-react";
 import type { Detail, Change } from "../extension/types";
@@ -104,11 +105,33 @@ function FileTree({ node, open }: { node: Tree; open: (i: number) => void }) {
 }
 
 export function Details({ repo, hash }: { repo: string; hash: string }) {
+  const [model, setModel] = useState("VS Code");
+  useEffect(() => {
+    let active = true;
+    const update = ({ data }: MessageEvent) => {
+      if (data.aiLabel) {
+        active = false;
+        setModel(data.aiLabel);
+      }
+    };
+    window.addEventListener("message", update);
+    request<string>({ method: "aiLabel" }).then((value) => {
+      if (active) setModel(value);
+    });
+    return () => {
+      active = false;
+      window.removeEventListener("message", update);
+    };
+  }, []);
   const [parent, setParent] = useState(0);
   const [detail, setDetail] = useState<Detail>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState("");
+  const response = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (answer) response.current?.scrollIntoView({ block: "nearest" });
+  }, [answer]);
   const [copied, setCopied] = useState(false);
   const [treeSize, setTreeSize] = useState(44);
   const root = useMemo(() => tree(detail?.files ?? []), [detail]);
@@ -145,6 +168,7 @@ export function Details({ repo, hash }: { repo: string; hash: string }) {
           Compare with
           <select
             aria-label="Compare with parent"
+            disabled={busy}
             value={parent}
             onChange={(e) => setParent(+e.target.value)}
           >
@@ -225,27 +249,50 @@ export function Details({ repo, hash }: { repo: string; hash: string }) {
           <code className="truncate">{copied ? "Copied" : hash}</code>
           <Copy size={13} />
         </button>
-        <button
-          className="ai"
-          disabled={busy}
-          onClick={async () => {
-            setError("");
-            setBusy(true);
-            try {
-              setAnswer(
-                await request<string>({ method: "explain", ...params }),
+        <div className="aiBar">
+          <button
+            title={"Explain with " + model}
+            className="ai"
+            disabled={busy}
+            onClick={async () => {
+              setError("");
+              setBusy(true);
+              setAnswer("");
+              try {
+                setAnswer(
+                  await request<string>({ method: "explain", ...params }),
+                );
+              } catch (e) {
+                setError((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <Sparkles />
+            {busy ? "Waiting for model…" : "Explain with AI"}
+          </button>
+          <button
+            className="config"
+            aria-label="Configure AI"
+            title={"Configure AI · " + model}
+            disabled={busy}
+            onClick={() => {
+              setError("");
+              request({ method: "configureAI" }).catch((e) =>
+                setError(e.message),
               );
-            } catch (e) {
-              setError((e as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <Sparkles />
-          {busy ? "Waiting for model…" : "Explain with AI"}
-        </button>
-        {answer && <div className="body">{answer}</div>}
+            }}
+          >
+            <Settings2 />
+            <span className="truncate">{model}</span>
+          </button>
+        </div>
+        {answer && (
+          <div ref={response} role="status" className="body">
+            {answer}
+          </div>
+        )}
       </div>
     </div>
   );

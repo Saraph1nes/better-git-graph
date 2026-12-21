@@ -15,6 +15,22 @@ Explore Git history in the bottom panel of VS Code. Follow a branch to a merge, 
 
 The panel searches commit messages and unambiguous hash prefixes of at least four characters. Combine branch, author email, time and repository-relative path filters. Click the current branch to toggle its filter. Drag the dividers to resize the panes. Each repository keeps its own filters, selection and scroll position while you switch. Use **Refresh** to rescan after a fetch or a checkout.
 
+## Explain with AI
+
+Click the model button next to **Explain with AI**, or run **Better Git Graph: Configure AI**. Choose VS Code, OpenAI, Anthropic Claude, Google Gemini, DeepSeek or an OpenAI-compatible endpoint. Check the model ID against your account, then enter the API key in the masked VS Code prompt. The model and destination are shown before each send.
+
+- For a compatible gateway enter its API base URL, including the version path if needed. For example, use `http://127.0.0.1:11434/v1` for a local OpenAI-compatible server. The extension appends `/chat/completions`. HTTPS is required outside loopback.
+- Provider settings are local to the extension. Keys are stored in VS Code SecretStorage and never passed to the webview. Leave the key blank to reuse a saved key for the same endpoint or access a compatible server without authentication.
+- Use **Better Git Graph: Delete API Key** to remove a saved key and its provider profile. Changing the custom endpoint replaces its previous profile.
+
+## Git command log
+
+Open **Better Git Graph Logs** beside **Git Log** to see the last 300 Git invocations in this panel, newest first. Match an operation number across commands to follow a single action such as opening a diff. Each entry shows the repository, time, arguments, duration and exit code. Hover to see global Git options or choose **Output** to view the full commands in VS Code. **Clear** resets only the panel buffer.
+
+![Git commands captured while refreshing a sample workspace](docs/logs.png)
+
+Search terms and author filters are masked. The log excludes command output, prompts, API keys and file contents. Repository names, branch names, revisions and paths may be visible. Review logs before sharing.
+
 ## Build a VSIX
 
 Use Node.js 22.12 or later, npm, stable Rust with Cargo, and Git. Build on the target platform. The MVP has been exercised on Apple Silicon macOS.
@@ -30,6 +46,8 @@ The package is written to the project root, for example `better-git-graph-darwin
 
 `npm run typecheck` checks the TypeScript interfaces. After building, `node tests/smoke.mjs` creates temporary repositories and checks discovery, search, merge parents, renames, deletions and snapshots.
 
+Run `node --experimental-strip-types tests/ai-logs.mjs` after building to exercise mocked API adapters and real Git traces without a provider account.
+
 ## How it works
 
 - The TypeScript extension launches the Rust executable for each request and exchanges JSON over standard input and output. Only discovered repositories can be selected in the webview.
@@ -43,7 +61,7 @@ This is a read-only history browser. Switching repositories does not check out a
 - The scanner walks workspace folders without following directory symlinks. It skips Git internals and common dependency, build and cache directories such as `node_modules`, `target` and `dist`. A repository inside a skipped directory can be opened as a separate workspace folder.
 - The first page contains up to 300 commits. Load more up to 10,000 per view or narrow the search. A filtered graph omits connections to hidden parents.
 - File comparison is for UTF-8 text up to 5 MiB per side. Binary previews are unavailable.
-- **Explain with AI** is optional. It requires an available VS Code language model. Only after confirmation, the chosen provider receives up to 4,000 characters of the commit message and up to 100 file paths with statuses. These may be sensitive. File contents are excluded, so the explanation can only infer intent.
+- **Explain with AI** is optional. Only after confirmation, the chosen provider receives up to 4,000 characters of the commit message and up to 100 file paths with statuses. These may be sensitive. File contents are excluded, so the explanation can only infer intent.
 
 ## 中文
 
@@ -54,6 +72,8 @@ Better Git Graph 把提交历史、分支图和文件变更放在 VS Code 底部
 - 搜索框右侧的下拉菜单会列出父仓库、嵌套的独立仓库和已初始化的子模块。切换时保留每个仓库的筛选条件、选中提交和滚动位置，不会切换分支或修改文件。
 - 可以用提交说明、哈希前缀、分支、作者邮箱、时间和相对路径筛选。拉取代码或新增仓库后，点击刷新按钮重新扫描。
 - 点击提交查看文件树，点击文件打开原生差异编辑器。合并提交支持选择要对比的父提交。单侧文件限 5 MiB，暂不提供二进制预览。
-- 可选的 **Explain with AI** 需要 VS Code 提供可用模型。确认后才会发送提交说明和变更路径等元数据，不会发送文件内容。
+- 点击 **Explain with AI** 旁的模型按钮，或运行 **Better Git Graph: Configure AI**。可选择 VS Code、OpenAI、Claude、Gemini、DeepSeek 或 OpenAI 兼容接口。确认模型 ID 后，在密码框中输入 API Key。自定义地址需包含版本路径，例如 `https://example.com/v1`。
+- 密钥保存在 VS Code SecretStorage，可用 **Better Git Graph: Delete API Key** 删除。每次确认后才发送提交说明和变更路径等元数据，不发送文件内容。
+- 点击 **Better Git Graph Logs**，可按操作编号查看最近 300 条 Git 命令、仓库、时间、耗时和退出码。点击 **Output** 查看带全局选项的完整命令。**Clear** 只清空面板。日志隐藏搜索词和作者筛选值，分享前请留意路径和分支名。
 
 [Report an issue / 反馈问题](https://github.com/Saraph1nes/better-git-graph/issues/new)

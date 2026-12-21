@@ -11,10 +11,12 @@ import {
 import { request, state, persist, initial } from "./api";
 import type { History, Info, Repo, Filters } from "../extension/types";
 import { HistoryList } from "./History";
+import { Logs } from "./Logs";
 import { Details } from "./Details";
 import "./style.css";
 
 function App() {
+  const [logs, setLogs] = useState(false);
   const [repos, setRepos] = useState<Repo[]>([]);
   const [current, setCurrent] = useState(state.current);
   const [error, setError] = useState("");
@@ -78,6 +80,8 @@ function App() {
       }}
       scanning={scanning}
       refresh={reload}
+      logs={logs}
+      setLogs={setLogs}
     />
   );
 }
@@ -88,8 +92,18 @@ type Props = {
   switchRepo: (repo: string) => void;
   scanning: boolean;
   refresh: () => void;
+  logs: boolean;
+  setLogs: (value: boolean) => void;
 };
-function Workspace({ repo, repos, switchRepo, scanning, refresh }: Props) {
+function Workspace({
+  repo,
+  repos,
+  switchRepo,
+  scanning,
+  refresh,
+  logs,
+  setLogs,
+}: Props) {
   const view = (state.views[repo] ??= {
     filters: initial,
     selected: "",
@@ -199,130 +213,143 @@ function Workspace({ repo, repos, switchRepo, scanning, refresh }: Props) {
         {left && (
           <>
             <nav>
-              <span>Git Log</span>
-              <button onClick={() => request({ method: "output" })}>
+              <button aria-pressed={!logs} onClick={() => setLogs(false)}>
+                Git Log
+              </button>
+              <button aria-pressed={logs} onClick={() => setLogs(true)}>
                 Better Git Graph Logs
               </button>
             </nav>
-            <div className="filters">
-              <input
-                type="search"
-                placeholder="Text or hash"
-                aria-label="Search message or hash"
-                value={filters.query}
-                onChange={(e) => update({ query: e.target.value })}
-              />
-              <select
-                className="repo"
-                aria-label="Repository"
-                title={repo}
-                value={repo}
-                onChange={(e) => switchRepo(e.target.value)}
-              >
-                {repos.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Branch"
-                title={filters.branch || "All branches"}
-                value={filters.branch}
-                onChange={(e) => update({ branch: e.target.value })}
-              >
-                <option value="">All branches</option>
-                {info?.branches.map((b) => (
-                  <option key={b} value={b}>
-                    {b.replace(/^refs\/(heads|remotes)\//, "")}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Author"
-                title={filters.author || "All users"}
-                value={filters.author}
-                onChange={(e) => update({ author: e.target.value })}
-              >
-                <option value="">All users</option>
-                {info?.authors.map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-              </select>
-              <select
-                aria-label="Time"
-                value={filters.days}
-                onChange={(e) => update({ days: +e.target.value })}
-              >
-                <option value="0">Any time</option>
-                <option value="1">Last 24h</option>
-                <option value="7">Last week</option>
-                <option value="30">Last month</option>
-                <option value="365">Last year</option>
-              </select>
-              <input
-                type="search"
-                placeholder="src/"
-                title="File or directory relative to repository"
-                aria-label="Path"
-                value={filters.path}
-                onChange={(e) => update({ path: e.target.value })}
-              />
-              {info && (
-                <button
-                  className="branch"
-                  title={"Filter current branch · " + info.current}
-                  aria-pressed={filters.branch === currentBranch}
-                  disabled={!info.branches.includes(currentBranch)}
-                  onClick={() =>
-                    update({
-                      branch:
-                        filters.branch === currentBranch ? "" : currentBranch,
-                    })
-                  }
-                >
-                  <Check />
-                  <span className="truncate">{info.current}</span>
-                </button>
-              )}
-              <button
-                title="Reset filters"
-                className="reset"
-                disabled={!active}
-                onClick={() => update(initial)}
-              >
-                <ListRestart />
-              </button>
-            </div>
-            {pending && <div className="progress" />}
-            {(error || infoError) && (
-              <p className="error" role="alert">
-                {error || infoError}
-              </p>
-            )}
-            {data?.rows.length ? (
-              <HistoryList
-                view={view}
-                data={data}
-                selected={selected}
-                select={select}
-                more={() => {
-                  if (!pending)
-                    setLimit((view.limit = Math.min(limit + 500, 10000)));
-                }}
-              />
+            {logs ? (
+              <Logs />
             ) : (
-              !pending &&
-              !error && (
-                <div className="empty">
-                  {active ? "No matching commits." : "No commits yet."}
-                  {active && (
-                    <button className="outline" onClick={() => update(initial)}>
-                      Clear filters
+              <>
+                <div className="filters">
+                  <input
+                    type="search"
+                    placeholder="Text or hash"
+                    aria-label="Search message or hash"
+                    value={filters.query}
+                    onChange={(e) => update({ query: e.target.value })}
+                  />
+                  <select
+                    className="repo"
+                    aria-label="Repository"
+                    title={repo}
+                    value={repo}
+                    onChange={(e) => switchRepo(e.target.value)}
+                  >
+                    {repos.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Branch"
+                    title={filters.branch || "All branches"}
+                    value={filters.branch}
+                    onChange={(e) => update({ branch: e.target.value })}
+                  >
+                    <option value="">All branches</option>
+                    {info?.branches.map((b) => (
+                      <option key={b} value={b}>
+                        {b.replace(/^refs\/(heads|remotes)\//, "")}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Author"
+                    title={filters.author || "All users"}
+                    value={filters.author}
+                    onChange={(e) => update({ author: e.target.value })}
+                  >
+                    <option value="">All users</option>
+                    {info?.authors.map((a) => (
+                      <option key={a}>{a}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Time"
+                    value={filters.days}
+                    onChange={(e) => update({ days: +e.target.value })}
+                  >
+                    <option value="0">Any time</option>
+                    <option value="1">Last 24h</option>
+                    <option value="7">Last week</option>
+                    <option value="30">Last month</option>
+                    <option value="365">Last year</option>
+                  </select>
+                  <input
+                    type="search"
+                    placeholder="src/"
+                    title="File or directory relative to repository"
+                    aria-label="Path"
+                    value={filters.path}
+                    onChange={(e) => update({ path: e.target.value })}
+                  />
+                  {info && (
+                    <button
+                      className="branch"
+                      title={"Filter current branch · " + info.current}
+                      aria-pressed={filters.branch === currentBranch}
+                      disabled={!info.branches.includes(currentBranch)}
+                      onClick={() =>
+                        update({
+                          branch:
+                            filters.branch === currentBranch
+                              ? ""
+                              : currentBranch,
+                        })
+                      }
+                    >
+                      <Check />
+                      <span className="truncate">{info.current}</span>
                     </button>
                   )}
+                  <button
+                    title="Reset filters"
+                    className="reset"
+                    disabled={!active}
+                    onClick={() => update(initial)}
+                  >
+                    <ListRestart />
+                  </button>
                 </div>
-              )
+                {pending && <div className="progress" />}
+                {(error || infoError) && (
+                  <p className="error" role="alert">
+                    {error || infoError}
+                  </p>
+                )}
+                {data?.rows.length ? (
+                  <HistoryList
+                    view={view}
+                    data={data}
+                    selected={selected}
+                    select={select}
+                    more={() => {
+                      if (!pending)
+                        setLimit((view.limit = Math.min(limit + 500, 10000)));
+                    }}
+                  />
+                ) : (
+                  !pending &&
+                  !error && (
+                    <div className="empty">
+                      {active ? "No matching commits." : "No commits yet."}
+                      {active && (
+                        <button
+                          className="outline"
+                          onClick={() => update(initial)}
+                        >
+                          Clear filters
+                        </button>
+                      )}
+                    </div>
+                  )
+                )}
+              </>
             )}
           </>
         )}

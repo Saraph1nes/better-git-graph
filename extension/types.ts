@@ -29,7 +29,7 @@ export type Detail = Omit<Commit, "subject" | "refs"> & {
   files: Change[];
 };
 export type Request =
-  | { method: "scan" | "output" }
+  | { method: "scan" | "output" | "configureAI" | "aiLabel" }
   | { method: "info"; repo: string }
   | { method: "log"; repo: string; filters: Filters; limit: number }
   | { method: "detail" | "explain"; repo: string; hash: string; parent: number }
@@ -40,3 +40,13 @@ export type Request =
       parent: number;
       index: number;
     };
+
+export type GitEntry = {
+  time: number;
+  operation: string;
+  repo: string;
+  command: string;
+  fullCommand: string;
+  duration: number;
+  exit: number | null;
+};
