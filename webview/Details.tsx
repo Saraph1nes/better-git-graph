@@ -16,6 +16,7 @@ import {
   UserRound,
 } from "lucide-react";
 import type { Detail, Change } from "../extension/types";
+import { SearchSelect } from "./SearchSelect";
 import { request } from "./api";
 
 type Tree = {
@@ -166,18 +167,17 @@ export function Details({ repo, hash }: { repo: string; hash: string }) {
       {detail.parents.length > 1 && (
         <label className="parents">
           Compare with
-          <select
-            aria-label="Compare with parent"
+          <SearchSelect
+            label="Compare with parent"
+            placeholder="Search parents..."
             disabled={busy}
-            value={parent}
-            onChange={(e) => setParent(+e.target.value)}
-          >
-            {detail.parents.map((id, i) => (
-              <option key={id} value={i}>
-                Parent {i + 1} · {id.slice(0, 9)}
-              </option>
-            ))}
-          </select>
+            value={String(parent)}
+            onChange={(v) => setParent(Number(v))}
+            options={detail.parents.map((id, i) => ({
+              value: String(i),
+              label: "Parent " + (i + 1) + " · " + id.slice(0, 9),
+            }))}
+          />
         </label>
       )}
       <div className="files" style={{ flexBasis: treeSize + "%" }}>

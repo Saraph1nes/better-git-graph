@@ -15,6 +15,8 @@ Explore Git history in the bottom panel of VS Code. Follow a branch to a merge, 
 
 The panel searches commit messages and unambiguous hash prefixes of at least four characters. Combine branch, author email, time and repository-relative path filters. Click the current branch to toggle its filter. Drag the dividers to resize the panes. Each repository keeps its own filters, selection and scroll position while you switch. Use **Refresh** to rescan after a fetch or a checkout.
 
+Open any filter dropdown or the merge parent picker and type to narrow the list. Use ↑ and ↓ to move, Enter to select, or Esc to cancel. Typing in a picker does not run a Git query.
+
 ## Explain with AI
 
 Click the model button next to **Explain with AI**, or run **Better Git Graph: Configure AI**. Choose VS Code, OpenAI, Anthropic Claude, Google Gemini, DeepSeek or an OpenAI-compatible endpoint. Check the model ID against your account, then enter the API key in the masked VS Code prompt. The model and destination are shown before each send.
@@ -71,6 +73,7 @@ Better Git Graph 把提交历史、分支图和文件变更放在 VS Code 底部
 
 - 搜索框右侧的下拉菜单会列出父仓库、嵌套的独立仓库和已初始化的子模块。切换时保留每个仓库的筛选条件、选中提交和滚动位置，不会切换分支或修改文件。
 - 可以用提交说明、哈希前缀、分支、作者邮箱、时间和相对路径筛选。拉取代码或新增仓库后，点击刷新按钮重新扫描。
+- 点击下拉菜单即可输入关键词搜索仓库、分支、作者邮箱、时间范围或合并父版本。用 ↑ ↓ 移动，Enter 选中，Esc 取消。
 - 点击提交查看文件树，点击文件打开原生差异编辑器。合并提交支持选择要对比的父提交。单侧文件限 5 MiB，暂不提供二进制预览。
 - 点击 **Explain with AI** 旁的模型按钮，或运行 **Better Git Graph: Configure AI**。可选择 VS Code、OpenAI、Claude、Gemini、DeepSeek 或 OpenAI 兼容接口。确认模型 ID 后，在密码框中输入 API Key。自定义地址需包含版本路径，例如 `https://example.com/v1`。
 - 密钥保存在 VS Code SecretStorage，可用 **Better Git Graph: Delete API Key** 删除。每次确认后才发送提交说明和变更路径等元数据，不发送文件内容。

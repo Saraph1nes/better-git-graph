@@ -11,6 +11,7 @@ import {
 import { request, state, persist, initial } from "./api";
 import type { History, Info, Repo, Filters } from "../extension/types";
 import { HistoryList } from "./History";
+import { SearchSelect } from "./SearchSelect";
 import { Logs } from "./Logs";
 import { Details } from "./Details";
 import "./style.css";
@@ -232,54 +233,56 @@ function Workspace({
                     value={filters.query}
                     onChange={(e) => update({ query: e.target.value })}
                   />
-                  <select
+                  <SearchSelect
                     className="repo"
-                    aria-label="Repository"
-                    title={repo}
+                    label="Repository"
+                    placeholder="Search repositories..."
                     value={repo}
-                    onChange={(e) => switchRepo(e.target.value)}
-                  >
-                    {repos.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Branch"
-                    title={filters.branch || "All branches"}
+                    options={repos.map((r) => ({
+                      value: r.id,
+                      label: r.label,
+                    }))}
+                    onChange={switchRepo}
+                  />
+                  <SearchSelect
+                    label="Branch"
+                    placeholder="Search branches..."
                     value={filters.branch}
-                    onChange={(e) => update({ branch: e.target.value })}
-                  >
-                    <option value="">All branches</option>
-                    {info?.branches.map((b) => (
-                      <option key={b} value={b}>
-                        {b.replace(/^refs\/(heads|remotes)\//, "")}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Author"
-                    title={filters.author || "All users"}
+                    options={[
+                      { value: "", label: "All branches" },
+                      ...(info?.branches ?? []).map((value) => ({
+                        value,
+                        label: value.replace(/^refs\/(heads|remotes)\//, ""),
+                      })),
+                    ]}
+                    onChange={(branch) => update({ branch })}
+                  />
+                  <SearchSelect
+                    label="Author"
+                    placeholder="Search users..."
                     value={filters.author}
-                    onChange={(e) => update({ author: e.target.value })}
-                  >
-                    <option value="">All users</option>
-                    {info?.authors.map((a) => (
-                      <option key={a}>{a}</option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Time"
-                    value={filters.days}
-                    onChange={(e) => update({ days: +e.target.value })}
-                  >
-                    <option value="0">Any time</option>
-                    <option value="1">Last 24h</option>
-                    <option value="7">Last week</option>
-                    <option value="30">Last month</option>
-                    <option value="365">Last year</option>
-                  </select>
+                    options={[
+                      { value: "", label: "All users" },
+                      ...(info?.authors ?? []).map((value) => ({
+                        value,
+                        label: value,
+                      })),
+                    ]}
+                    onChange={(author) => update({ author })}
+                  />
+                  <SearchSelect
+                    label="Time"
+                    placeholder="Search time ranges..."
+                    value={String(filters.days)}
+                    options={[
+                      { value: "0", label: "Any time" },
+                      { value: "1", label: "Last 24h" },
+                      { value: "7", label: "Last week" },
+                      { value: "30", label: "Last month" },
+                      { value: "365", label: "Last year" },
+                    ]}
+                    onChange={(days) => update({ days: Number(days) })}
+                  />
                   <input
                     type="search"
                     placeholder="src/"

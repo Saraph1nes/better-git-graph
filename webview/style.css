@@ -140,7 +140,7 @@ nav button[aria-pressed="true"] {
   flex: none;
 }
 input,
-select,
+.picker,
 .branch,
 .reset,
 .outline {
@@ -151,20 +151,76 @@ select,
   height: 23px;
   line-height: normal;
 }
-select {
-  cursor: pointer;
-  text-overflow: ellipsis;
-  padding-right: 1px;
+.picker {
+  justify-content: space-between;
+  padding-right: 3px;
+  gap: 2px;
 }
+.picker svg,
+.pickerMenu svg {
+  color: var(--muted);
+}
+.picker[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+.pickerMenu {
+  position: fixed;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  gap: 4px;
+  background: var(--vscode-dropdown-background, var(--input));
+  color: var(--vscode-dropdown-foreground, var(--fg));
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  box-shadow: 0 3px 10px var(--vscode-widget-shadow, #0004);
+  font-size: 12px;
+}
+.pickerMenu input {
+  width: 100%;
+  height: 25px;
+  flex: none;
+  background: var(--input);
+  color: var(--vscode-input-foreground, var(--fg));
+}
+.pickerList {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.pickerList [role="option"] {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  border-radius: 3px;
+  gap: 6px;
+  cursor: pointer;
+}
+.pickerList [role="option"]:hover {
+  background: var(--hover);
+}
+.pickerList .highlight {
+  background: var(--vscode-list-inactiveSelectionBackground, #303030);
+  color: var(--vscode-list-inactiveSelectionForeground, var(--fg));
+}
+.noMatch {
+  color: var(--muted);
+  padding: 5px;
+}
+
 .filters input,
-.filters select {
+.filters .picker {
   flex: 1 0 74px;
   width: 0;
 }
 .filters .repo {
   flex: 1.35 0 90px;
 }
-.filters select[aria-label="Branch"] {
+.filters .picker[aria-label="Branch"] {
   flex-basis: 90px;
 }
 .branch {
@@ -190,7 +246,7 @@ select {
     gap: 4px;
   }
   .filters input,
-  .filters select {
+  .filters .picker {
     width: 100%;
   }
   .filters input:first-child {
@@ -199,13 +255,13 @@ select {
   .filters .repo {
     grid-area: repo;
   }
-  .filters select[aria-label="Branch"] {
+  .filters .picker[aria-label="Branch"] {
     grid-area: branch;
   }
-  .filters select[aria-label="Author"] {
+  .filters .picker[aria-label="Author"] {
     grid-area: author;
   }
-  .filters select[aria-label="Time"] {
+  .filters .picker[aria-label="Time"] {
     grid-area: time;
   }
   .filters input[aria-label="Path"] {
@@ -302,6 +358,9 @@ select {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.refs .refCount {
+  flex: none;
 }
 .refs .tag {
   color: var(--vscode-charts-yellow, #e6b541);

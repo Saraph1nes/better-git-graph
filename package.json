@@ -1,7 +1,7 @@
 {
   "name": "better-git-graph",
   "displayName": "Better Git Graph",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Explore commit graphs, nested repositories and file diffs in the VS Code panel.",
   "publisher": "Saraph1nes",
   "license": "MIT",

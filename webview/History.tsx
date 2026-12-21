@@ -47,6 +47,37 @@ function Graph({ row }: { row: Lane }) {
   );
 }
 
+function RefLabels({ refs, branch }: { refs: string; branch: string }) {
+  const names = refs.split(", ");
+  const selected = branch.replace(/^refs\/(heads|remotes)\//, "");
+  const index = selected
+    ? names.findIndex((name) => name.replace(/^HEAD -> /, "") === selected)
+    : -1;
+  if (index > 0) names.unshift(...names.splice(index, 1));
+  const visible = names.length > 3 ? names.slice(0, 1) : names;
+  return (
+    <span className="refs">
+      {visible.map((ref) => (
+        <span
+          key={ref}
+          title={ref}
+          className={ref.startsWith("tag:") ? "tag" : ""}
+        >
+          {ref.replace(/^HEAD -> /, "✓ ")}
+        </span>
+      ))}
+      {names.length > visible.length && (
+        <span
+          className="refCount"
+          title={names.slice(visible.length).join("\n")}
+        >
+          +{names.length - visible.length}
+        </span>
+      )}
+    </span>
+  );
+}
+
 interface Props {
   data: History;
   view: ViewState;
@@ -122,17 +153,7 @@ export function HistoryList({ data, view, selected, select, more }: Props) {
             >
               <Graph row={graph[i]} />
               {c.refs && (
-                <span className="refs">
-                  {c.refs.split(", ").map((ref) => (
-                    <span
-                      key={ref}
-                      title={ref}
-                      className={ref.startsWith("tag:") ? "tag" : ""}
-                    >
-                      {ref.replace(/^HEAD -> /, "✓ ")}
-                    </span>
-                  ))}
-                </span>
+                <RefLabels refs={c.refs} branch={view.filters.branch} />
               )}
               {c.parents.length > 1 && (
                 <span className="merge" title="Merge">
