@@ -28,6 +28,19 @@ export function activate(ctx: vscode.ExtensionContext) {
   const output = vscode.window.createOutputChannel("Better Git Graph", {
     log: true,
   });
+  const statusBar = vscode.window.createStatusBarItem(
+    vscode.StatusBarAlignment.Left,
+    10000,
+  );
+  statusBar.command = "betterGitGraph.open";
+  statusBar.name = "Better Git Graph";
+  function refreshStatusBar() {
+    statusBar.text = "$(type-hierarchy) Git Graph";
+    statusBar.tooltip =
+      getLang() === "zh" ? "打开 Better Git Graph" : "Open Better Git Graph";
+    statusBar.show();
+  }
+  refreshStatusBar();
   const exe = ctx.asAbsolutePath(
     process.platform === "win32"
       ? "dist/better-git-graph.exe"
@@ -283,6 +296,12 @@ export function activate(ctx: vscode.ExtensionContext) {
   };
   ctx.subscriptions.push(
     output,
+    statusBar,
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("betterGitGraph.language")) {
+        refreshStatusBar();
+      }
+    }),
     {
       dispose() {
         for (const child of active) child.kill();

@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.target }}
+    name: Build ${{ matrix.label || matrix.target }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -35,8 +35,7 @@ jobs:
             target: linux-arm64
           - os: macos-26-intel
             target: darwin-x64
-          - os: macos-latest
-            target: darwin-arm64
+            label: darwin-x64 + darwin-arm64
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,6 +63,7 @@ jobs:
       - run: npm run package
 
       - name: Check packaged target
+        if: runner.os != 'macOS'
         shell: bash
         run: |
           file="better-git-graph-${{ matrix.target }}.vsix"
@@ -72,10 +72,34 @@ jobs:
             chmod +x dist/better-git-graph
           fi
 
+      - name: Cross-compile and package macOS ARM64
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin
+          CARGO_BUILD_TARGET=aarch64-apple-darwin npm run package
+
+      - name: Verify macOS packages
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          for arch in x64 arm64; do
+            file="better-git-graph-darwin-$arch.vsix"
+            unzip -p "$file" extension.vsixmanifest | grep -F "TargetPlatform=\"darwin-$arch\""
+            unzip -p "$file" extension/dist/better-git-graph > "$RUNNER_TEMP/engine"
+            test "$(lipo -archs "$RUNNER_TEMP/engine")" = "${arch/x64/x86_64}"
+          done
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
           path: better-git-graph-${{ matrix.target }}.vsix
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: darwin-arm64
+          path: better-git-graph-darwin-arm64.vsix
           if-no-files-found: error
 
   release:

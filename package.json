@@ -21,6 +21,9 @@
     "workspace"
   ],
   "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false
@@ -33,7 +36,11 @@
     "commands": [
       {
         "command": "betterGitGraph.open",
-        "title": "Better Git Graph: Open Git Log"
+        "title": "Better Git Graph: Open Git Log",
+        "icon": {
+          "light": "better-git-graph.svg",
+          "dark": "better-git-graph.svg"
+        }
       },
       {
         "command": "betterGitGraph.configureAI",
@@ -60,6 +67,14 @@
           "id": "betterGitGraph.log",
           "name": "Git Log",
           "contextualTitle": "Better Git Graph"
+        }
+      ]
+    },
+    "menus": {
+      "scm/title": [
+        {
+          "command": "betterGitGraph.open",
+          "group": "navigation"
         }
       ]
     },

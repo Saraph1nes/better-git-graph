@@ -46,6 +46,14 @@ npm run package
 
 The package is written to the project root, for example `better-git-graph-darwin-arm64.vsix`. For development, run `npm run build` and press **F5** in VS Code. Rebuild and restart the extension host after changes.
 
+The release workflow builds both macOS packages on one Intel Mac. To package for Apple Silicon from an Intel Mac, use the Rust toolchain managed by rustup. The VSIX target follows the architecture of the compiled Rust binary.
+
+```sh
+export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+rustup target add aarch64-apple-darwin
+CARGO_BUILD_TARGET=aarch64-apple-darwin npm run package
+```
+
 `npm run typecheck` checks the TypeScript interfaces. After building, `node tests/smoke.mjs` creates temporary repositories and checks discovery, search, merge parents, renames, deletions and snapshots.
 
 Run `node --experimental-strip-types tests/ai-logs.mjs` after building to exercise mocked API adapters and real Git traces without a provider account.
