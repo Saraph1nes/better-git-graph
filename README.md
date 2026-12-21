@@ -4,6 +4,8 @@
 
 Explore Git history in the bottom panel of VS Code. Follow a branch to a merge, choose a parent, and open a file diff without losing your place in the graph. Inspired by the Git Log in JetBrains IDEs.
 
+[Website](https://saraph1nes.github.io/better-git-graph/)
+
 ![Better Git Graph in VS Code with a sample repository, a merge and a changed-file tree](docs/panel.png)
 
 ## Try the MVP
@@ -76,6 +78,8 @@ This is a read-only history browser. Switching repositories does not check out a
 ## 中文
 
 Better Git Graph 把提交历史、分支图和文件变更放在 VS Code 底部面板。当前版本是只读 MVP，已在 Apple Silicon Mac 上验证。
+
+[介绍页](https://saraph1nes.github.io/better-git-graph/)
 
 打开命令面板，执行 **Extensions: Install from VSIX...** 安装对应平台的扩展包。在受信任的 Git 工作区执行 **Better Git Graph: Open Git Log** 即可打开面板。需要 VS Code 1.95 或更高版本，并确保能在命令行运行 Git。
 

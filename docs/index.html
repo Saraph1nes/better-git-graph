@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Better Git Graph — 在 VS Code 底部看清提交图</title>
+    <meta
+      name="description"
+      content="Better Git Graph 把提交历史、分支线和文件变更放在 VS Code 底部面板。"
+    />
+    <link rel="icon" href="logo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Source+Sans+3:wght@400;650&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main" data-i18n="skip">跳到正文</a>
+    <div class="wrap">
+      <header>
+        <a class="brand" href="#main">
+          <img src="logo.png" alt="" width="40" height="40" />
+          Better Git Graph
+        </a>
+        <nav>
+          <a href="https://marketplace.visualstudio.com/items?itemName=Saraph1nes.better-git-graph" data-i18n="navInstall">安装</a>
+          <a href="https://github.com/Saraph1nes/better-git-graph" data-i18n="navSource">源码</a>
+          <button class="lang" type="button" data-lang>English</button>
+        </nav>
+      </header>
+
+      <main id="main">
+        <section class="hero">
+          <div>
+            <p class="kicker" data-i18n="kicker">VS Code 扩展</p>
+            <h1 data-i18n="headline">合并从哪来，顺着线就能找到。</h1>
+            <p class="lead" data-i18n="lead">
+              Better Git Graph 把提交历史、分支线和文件变更放在 VS Code 底部面板。点开一次合并，选好父提交，差异直接进原生编辑器。
+            </p>
+            <div class="actions">
+              <a
+                class="btn primary"
+                href="https://marketplace.visualstudio.com/items?itemName=Saraph1nes.better-git-graph"
+                data-i18n="install"
+                >从 Marketplace 安装</a
+              >
+              <a class="btn ghost" href="https://github.com/Saraph1nes/better-git-graph" data-i18n="github"
+                >查看 GitHub</a
+              >
+            </div>
+          </div>
+          <svg class="mark" viewBox="0 0 240 240" aria-hidden="true">
+            <defs>
+              <linearGradient id="fade" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#3ad4ff" />
+                <stop offset="1" stop-color="#e24cff" />
+              </linearGradient>
+            </defs>
+            <path class="spine" d="M72 58v124" />
+            <path class="top" d="M92 42h48a38 38 0 0 1 0 76H92" />
+            <path class="bottom" d="M140 118h18a44 44 0 0 1 0 88H92" />
+            <circle cx="72" cy="42" r="16" />
+            <circle cx="72" cy="118" r="16" />
+            <circle cx="72" cy="206" r="16" />
+          </svg>
+        </section>
+
+        <figure class="shot">
+          <img src="panel.png" data-i18n-alt="shotAlt" alt="Better Git Graph 在 VS Code 底部面板中显示提交图和变更文件" />
+          <figcaption data-i18n="shotCaption">Git Log 与提交详情并排。筛选条件留在当前仓库里。</figcaption>
+        </figure>
+
+        <section class="log">
+          <article class="entry">
+            <h2 data-i18n="graphTitle">提交图就在手边</h2>
+            <p data-i18n="graphBody">
+              面板按分支着色画线。合并提交可以切换对比的父版本。方向键选提交，点文件打开差异。
+            </p>
+          </article>
+          <article class="entry">
+            <h2 data-i18n="nestTitle">嵌套仓库也能切</h2>
+            <p data-i18n="nestBody">
+              工作区里的父仓库、独立子目录和已初始化的子模块都会扫出来。每个仓库记住自己的筛选、选中项和滚动位置。
+            </p>
+          </article>
+          <article class="entry">
+            <h2 data-i18n="actTitle">右键就能做常见操作</h2>
+            <p data-i18n="actBody">
+              复制哈希、导出补丁、cherry-pick、检出、对比本地、交互式 rebase、reset、revert，以及新建分支或标签。
+            </p>
+          </article>
+          <article class="entry">
+            <h2 data-i18n="aiTitle">需要时再解释提交</h2>
+            <p data-i18n="aiBody">
+              Explain with AI 会先确认。确认后只发送提交说明和变更路径，不发送文件内容。密钥放在 VS Code SecretStorage。
+            </p>
+          </article>
+          <article class="entry">
+            <h2 data-i18n="logTitle">Git 命令可以回看</h2>
+            <div class="pair">
+              <p data-i18n="logBody">
+                旁边的命令日志记下最近 300 次调用：仓库、耗时、退出码。搜索词和作者筛选会被遮住。
+              </p>
+              <img src="logs.png" data-i18n-alt="logAlt" alt="Better Git Graph 命令日志列出最近的 Git 调用" />
+            </div>
+          </article>
+          <article class="entry">
+            <h2 data-i18n="openTitle">三个地方都能打开</h2>
+            <p data-i18n="openBody">
+              命令面板运行 Better Git Graph: Open Git Log。源代码管理标题栏有图标，窗口左下角状态栏有 Git Graph。
+            </p>
+          </article>
+        </section>
+
+        <section class="need">
+          <h2 data-i18n="needTitle">开始之前</h2>
+          <p data-i18n="needBody">VS Code 1.95 或更新版本，命令行能运行 Git，并打开一个受信任的 Git 工作区。</p>
+          <div class="actions">
+            <a
+              class="btn primary"
+              href="https://marketplace.visualstudio.com/items?itemName=Saraph1nes.better-git-graph"
+              data-i18n="install"
+              >从 Marketplace 安装</a
+            >
+            <a class="btn ghost" href="https://github.com/Saraph1nes/better-git-graph/releases" >GitHub Releases</a>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span data-i18n="foot">MIT 许可。问题可以提到 GitHub Issues。</span>
+        <a href="https://github.com/Saraph1nes/better-git-graph/issues/new">Issues</a>
+      </footer>
+    </div>
+    <script src="site.js"></script>
+  </body>
+</html>
