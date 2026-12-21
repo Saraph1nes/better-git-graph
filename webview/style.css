@@ -1,0 +1,487 @@
+:root {
+  color-scheme: dark;
+  --bg: var(--vscode-panel-background, #151515);
+  --fg: var(--vscode-foreground, #e6e6e6);
+  --muted: var(--vscode-descriptionForeground, #aaa);
+  --line: var(--vscode-panel-border, #303030);
+  --accent: var(--vscode-focusBorder, #178de8);
+  --hover: var(--vscode-list-hoverBackground, #252525);
+  --input: var(--vscode-input-background, #1c1c1c);
+  --border: var(
+    --vscode-dropdown-border,
+    color-mix(in srgb, var(--fg) 24%, var(--bg))
+  );
+}
+body.vscode-light,
+body.vscode-high-contrast-light {
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: var(--vscode-font-size, 13px) var(--vscode-font-family, system-ui);
+  overflow: hidden;
+}
+main {
+  display: grid;
+  height: 100vh;
+  grid-template-rows: 100%;
+  position: relative;
+}
+section,
+.detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+section:first-child {
+  border-right: 1px solid var(--line);
+}
+section.log {
+  container-type: inline-size;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+button {
+  background: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+button:not(:disabled):hover,
+summary:hover,
+.commit:hover {
+  background: var(--hover);
+}
+button:focus-visible,
+input:focus,
+select:focus,
+summary:focus-visible,
+.history:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+svg {
+  flex: none;
+}
+svg.lucide {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.6;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  height: 24px;
+  background: var(
+    --vscode-sideBarSectionHeader-background,
+    color-mix(in srgb, var(--fg) 9%, var(--bg))
+  );
+  padding: 0 6px 0 2px;
+}
+header button {
+  height: 100%;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  padding: 0 3px;
+  white-space: nowrap;
+}
+nav {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+  height: 30px;
+  flex: none;
+}
+nav > * {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  color: var(--muted);
+}
+nav span {
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--fg);
+}
+.filters,
+.parents {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 7px;
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+.filters {
+  max-height: 40vh;
+  overflow: auto;
+  flex: none;
+}
+input,
+select,
+.branch,
+.reset,
+.outline {
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 5px;
+  height: 23px;
+  line-height: normal;
+}
+select {
+  cursor: pointer;
+  text-overflow: ellipsis;
+  padding-right: 1px;
+}
+.filters input,
+.filters select {
+  flex: 1 0 74px;
+  width: 0;
+}
+.filters .repo {
+  flex: 1.35 0 90px;
+}
+.filters select[aria-label="Branch"] {
+  flex-basis: 90px;
+}
+.branch {
+  max-width: 105px;
+  gap: 3px;
+}
+.branch[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.branch svg {
+  color: var(--vscode-gitDecoration-addedResourceForeground, #48cf90);
+}
+.reset {
+  padding: 0 4px;
+  color: var(--muted);
+}
+@container (max-width:655px) {
+  .filters {
+    display: grid;
+    grid-template-columns: minmax(90px, 1.2fr) 1fr 1fr minmax(27px, auto);
+    grid-template-areas: "search repo repo branchNow" "branch author time reset" "path path path path";
+    padding: 5px;
+    gap: 4px;
+  }
+  .filters input,
+  .filters select {
+    width: 100%;
+  }
+  .filters input:first-child {
+    grid-area: search;
+  }
+  .filters .repo {
+    grid-area: repo;
+  }
+  .filters select[aria-label="Branch"] {
+    grid-area: branch;
+  }
+  .filters select[aria-label="Author"] {
+    grid-area: author;
+  }
+  .filters select[aria-label="Time"] {
+    grid-area: time;
+  }
+  .filters input[aria-label="Path"] {
+    grid-area: path;
+  }
+  .filters .reset {
+    grid-area: reset;
+    justify-content: center;
+  }
+  .filters .branch {
+    grid-area: branchNow;
+    max-width: 68px;
+  }
+}
+@container (min-width:360px) and (max-width:655px) {
+  .filters {
+    grid-template-columns: minmax(94px, 1.25fr) 1fr 1fr minmax(42px, 1fr) 26px;
+    grid-template-areas: "search search repo repo branchNow" "branch author time path reset";
+  }
+  .filters .branch {
+    padding: 0 3px;
+  }
+  .filters .branch span {
+    display: none;
+  }
+  .filters .branch {
+    justify-content: center;
+  }
+}
+@container (min-width:440px) and (max-width:655px) {
+  .filters {
+    grid-template-columns: 1.24fr 1fr 1fr 1fr 72px;
+  }
+  .filters .branch span {
+    display: block;
+  }
+  .filters .branch {
+    max-width: 100%;
+  }
+}
+.history,
+.metadata,
+.files {
+  overflow: auto;
+  min-height: 0;
+}
+.history {
+  flex: 1;
+  overflow-x: hidden;
+}
+.commit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: absolute;
+  inset-inline: 0;
+  padding-right: 7px;
+  cursor: pointer;
+  user-select: none;
+}
+.stripe {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+.commit[aria-selected="true"] {
+  background: var(--vscode-list-inactiveSelectionBackground, #303030);
+  color: var(--vscode-list-inactiveSelectionForeground, var(--fg));
+  box-shadow: inset 2px 0 var(--accent);
+}
+.graph path {
+  stroke-width: 2;
+  fill: none;
+}
+.graph circle {
+  stroke: var(--bg);
+  stroke-width: 1.4;
+}
+.refs {
+  display: flex;
+  gap: 3px;
+  max-width: 48%;
+  flex: none;
+  overflow: hidden;
+}
+.refs span,
+.merge {
+  display: block;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+  color: var(--vscode-textLink-foreground, #3baaff);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 11px;
+  padding: 0 5px;
+  line-height: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.refs .tag {
+  color: var(--vscode-charts-yellow, #e6b541);
+}
+.merge {
+  color: #102621;
+  background: #64cbbb;
+  border: 0;
+  font-size: 10px;
+  font-weight: 650;
+  padding: 0 4px;
+}
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.more {
+  width: 100%;
+  justify-content: center;
+  height: 30px;
+  color: var(--vscode-textLink-foreground, #3baaff);
+}
+.resize {
+  z-index: 2;
+  touch-action: none;
+  flex: none;
+}
+.resize:hover,
+.resize:active {
+  background: var(--accent);
+}
+.vertical {
+  position: absolute;
+  height: 100%;
+  width: 5px;
+  margin-left: -3px;
+  cursor: col-resize;
+}
+.horizontal {
+  cursor: row-resize;
+  height: 5px;
+  border-block: 2px solid var(--bg);
+  background: var(--line);
+  margin: 0 5px;
+}
+.detail {
+  flex: 1;
+}
+.parents {
+  padding: 4px 8px;
+  color: var(--muted);
+}
+.files {
+  padding: 5px 6px 6px;
+  min-height: 34px;
+}
+summary,
+.file {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  line-height: 24px;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+details[open] > summary .closed,
+details:not([open]) > summary .opened {
+  display: none;
+}
+summary svg,
+.meta svg {
+  color: var(--muted);
+}
+.indent {
+  margin-left: 15px;
+  border-left: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
+}
+.file {
+  padding: 0 8px 0 21px;
+  width: 100%;
+}
+.file small:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.file.A {
+  color: var(--vscode-gitDecoration-addedResourceForeground, #61ce93);
+}
+.file.M {
+  color: var(--vscode-gitDecoration-modifiedResourceForeground, #e8b357);
+}
+.file.D {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, #ed7575);
+}
+.file.R {
+  color: var(--vscode-gitDecoration-renamedResourceForeground, #70c7e9);
+}
+.metadata {
+  padding: 8px 10px;
+  flex: 1;
+  min-height: 40px;
+}
+h2 {
+  font-size: 1.25em;
+  margin: 6px 0 9px;
+  font-weight: 600;
+}
+.meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 25px;
+}
+.hash {
+  width: 100%;
+}
+.hash code {
+  font-size: 11px;
+}
+.body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  margin: 8px 0;
+}
+.ai,
+.outline {
+  border: 1px solid currentColor;
+  color: var(--vscode-textLink-foreground, #83bfff);
+  border-radius: 4px;
+  padding: 4px 9px;
+  gap: 7px;
+}
+.ai {
+  margin: 6px 0;
+  width: 100%;
+  height: 28px;
+}
+#root {
+  height: 100vh;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 0;
+  gap: 10px;
+  color: var(--muted);
+  padding: 8px;
+  text-align: center;
+}
+p {
+  margin: 8px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.error {
+  color: var(--vscode-errorForeground, #e37171);
+}
+.progress {
+  height: 2px;
+  background: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spin {
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

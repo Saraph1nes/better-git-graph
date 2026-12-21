@@ -1,0 +1,161 @@
+// Run with node tests/smoke.mjs after npm run build.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import assert from "node:assert/strict";
+import { realpathSync } from "node:fs";
+
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "railmap-fixture-")));
+const repo = join(dir, "workspace");
+const nested = join(repo, "apps", "web");
+const engine = resolve(
+  "dist",
+  process.platform === "win32" ? "railmap.exe" : "railmap",
+);
+function git(cwd, ...args) {
+  return execFileSync(
+    "git",
+    [
+      "-c",
+      "user.name=Alex",
+      "-c",
+      "user.email=alex@example.org",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ],
+    { cwd, encoding: "utf8" },
+  ).trim();
+}
+function read(method, params = {}, cwd = repo) {
+  return JSON.parse(
+    execFileSync(engine, [], {
+      cwd,
+      input: JSON.stringify({ method, ...params }),
+      encoding: "utf8",
+    }),
+  );
+}
+function init(cwd) {
+  mkdirSync(cwd, { recursive: true });
+  git(cwd, "init", "-qb", "main");
+}
+function commit(file, content, message, cwd = repo) {
+  writeFileSync(join(cwd, file), content);
+  git(cwd, "add", "--", file);
+  git(cwd, "commit", "-qm", message);
+  return git(cwd, "rev-parse", "HEAD");
+}
+try {
+  init(repo);
+  const filters = { query: "", path: "", author: "", branch: "", days: 0 };
+  const log = (patch = {}) =>
+    read("log", { filters: { ...filters, ...patch }, limit: 100 });
+  assert.equal(log().rows.length, 0);
+  const root = commit("README.md", "# Map\n", "Start the map");
+  assert.equal(read("detail", { hash: root, parent: 0 }).files[0].status, "A");
+  for (const subject of [
+    "Add a route planner",
+    "Record the active station",
+    "Save recent journeys",
+    "Show station names on hover",
+    "Cache timetable responses",
+    "Add keyboard navigation",
+    "Refine the compact layout",
+    "Document search shortcuts",
+  ])
+    commit("README.md", "# Map\n" + subject, subject);
+  git(repo, "switch", "-qc", "feature/search");
+  mkdirSync(join(repo, "src", "search"), { recursive: true });
+  const path = "src/search/find route.ts";
+  const first = commit(
+    path,
+    "export const limit = 5;\n",
+    "Search routes by name",
+  );
+  const second = commit(
+    path,
+    "export const limit = 10;\n",
+    "Increase the result limit",
+  );
+  git(repo, "switch", "-q", "main");
+  commit("LICENSE", "MIT\n", "Add a license");
+  git(repo, "merge", "--no-ff", "-qm", "Merge route search", "feature/search");
+  const merge = git(repo, "rev-parse", "HEAD");
+  const newPath = "src/search/routes.ts";
+  git(repo, "mv", path, newPath);
+  git(repo, "commit", "-qm", "Rename the route lookup module");
+  const rename = git(repo, "rev-parse", "HEAD");
+  assert.deepEqual(read("detail", { hash: rename, parent: 0 }).files[0], {
+    path: newPath,
+    before: path,
+    status: "R",
+  });
+  git(repo, "rm", "-q", "LICENSE");
+  git(repo, "commit", "-qm", "Remove obsolete license");
+  assert.equal(
+    read("detail", { hash: git(repo, "rev-parse", "HEAD"), parent: 0 }).files[0]
+      .status,
+    "D",
+  );
+  commit(newPath, "export const limit = 20;\n", "Show more matching routes");
+  assert.equal(read("detail", { hash: merge, parent: 0 }).files[0].path, path);
+  assert.equal(
+    read("detail", { hash: merge, parent: 1 }).files[0].path,
+    "LICENSE",
+  );
+  assert.equal(
+    read("blob", { hash: second, path }),
+    "export const limit = 10;\n",
+  );
+  assert.equal(log({ query: first.slice(0, 8) }).rows[0].hash, first);
+  assert.equal(log({ query: "INCREASE" }).rows[0].hash, second);
+  assert.equal(
+    log({
+      branch: "refs/heads/feature/search",
+      days: 1,
+      author: "alex@example.org",
+      path: "src/",
+    }).rows.length,
+    2,
+  );
+  const history = log();
+  assert.equal(
+    history.graph[history.rows.findIndex((r) => r.hash === merge)].edges.length,
+    2,
+  );
+  init(nested);
+  commit("README.md", "# Web", "Set up web client", nested);
+  const shared = join(dir, "shared");
+  init(shared);
+  commit("shared.md", "Shared", "Shared module", shared);
+  git(
+    repo,
+    "-c",
+    "protocol.file.allow=always",
+    "submodule",
+    "add",
+    "-q",
+    shared,
+    "vendor/shared",
+  );
+  git(repo, "commit", "-qm", "Link the shared library");
+  const link = git(repo, "rev-parse", "HEAD");
+  assert.equal(
+    read("blob", { hash: link, path: "vendor/shared" }),
+    "Subproject commit " + git(shared, "rev-parse", "HEAD") + "\n",
+  );
+  assert.deepEqual(read("scan", { roots: [repo] }), [
+    repo,
+    nested,
+    join(repo, "vendor", "shared"),
+  ]);
+  assert.equal(read("info", {}, nested).current, "main");
+  console.log("Smoke checks passed");
+  if (process.env.KEEP_FIXTURE) console.log(repo);
+} finally {
+  if (!process.env.KEEP_FIXTURE) rmSync(dir, { recursive: true, force: true });
+}

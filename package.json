@@ -1,0 +1,76 @@
+{
+  "name": "git-railmap",
+  "displayName": "Git Railmap",
+  "version": "0.1.0",
+  "description": "Explore commit graphs, nested repositories and file diffs in the VS Code panel.",
+  "publisher": "Saraph1nes",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Saraph1nes/git-railmap.git"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Visualization"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.cjs",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "gitRailmap.open",
+        "title": "Git Railmap: Open Git Log"
+      }
+    ],
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "git-railmap",
+          "title": "Git Railmap",
+          "icon": "railmap.svg"
+        }
+      ]
+    },
+    "views": {
+      "git-railmap": [
+        {
+          "type": "webview",
+          "id": "gitRailmap.log",
+          "name": "Git Log",
+          "contextualTitle": "Git Railmap"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "cargo build --locked --release && node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "package": "npm run build && node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/vscode": "1.95.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.27.0",
+    "lucide-react": "^0.562.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0"
+  }
+}

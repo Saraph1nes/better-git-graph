@@ -1,65 +1,59 @@
 # Git Railmap
 
-[中文](#中文) · [Roadmap](#first-milestone) · [MIT](LICENSE)
+[中文](#中文) · [Build a VSIX](#build-a-vsix) · [MIT](LICENSE)
 
-Git Railmap is a planned VS Code extension inspired by the Git Log in JetBrains IDEs. The goal is to follow a change from a branch to a commit to a file diff without losing your place in the graph.
+Explore Git history in the bottom panel of VS Code. Follow a branch to a merge, choose a parent, and open a file diff without losing your place in the graph. Inspired by the Git Log in JetBrains IDEs.
 
-**Status** — Design stage. No extension build is available yet.
+![Git Railmap in VS Code with a sample repository, a merge and a changed-file tree](docs/panel.png)
 
-## Panel concept
+## Try the MVP
 
-```text
-[ Search message or hash ] [ Repo: workspace ▾ ] [ Branch ▾ ] [ Author ▾ ]
+1. Install a VSIX built for the machine running the extension. Use **Extensions: Install from VSIX...** in the Command Palette.
+2. Open a trusted folder containing a Git repository. Git must be on your PATH. Use VS Code 1.95 or later.
+3. Run **Git Railmap: Open Git Log**. Use the repository picker immediately after the search field to switch between the parent, nested repositories and initialized submodules.
+4. Select a commit with a click or the arrow keys. For a merge, choose **Compare with** to change parents. Click a file to open the native diff editor.
 
-  History                                   │  Changed files
-  ●   main   Merge search shortcuts         │  ▾ src
-  │╲                                        │    M  search.ts
-  │ ● fix    Keep focus after filtering  ◀  │  ▾ test
-  │ │                                       │    A  focus.test.ts
-  ● │        Update key bindings            ├─────────────────────────
-  │╱                                        │  83ca91d · Alex
-  ●          Add search panel               │  Keep focus after filtering
+The panel searches commit messages and unambiguous hash prefixes of at least four characters. Combine branch, author email, time and repository-relative path filters. Click the current branch to toggle its filter. Drag the dividers to resize the panes. Each repository keeps its own filters, selection and scroll position while you switch. Use **Refresh** to rescan after a fetch or a checkout.
+
+## Build a VSIX
+
+Use Node.js 22.12 or later, npm, stable Rust with Cargo, and Git. Build on the target platform. The MVP has been exercised on Apple Silicon macOS.
+
+```sh
+git clone https://github.com/Saraph1nes/git-railmap.git
+cd git-railmap
+npm ci
+npm run package
 ```
 
-Select a commit to see its files on the right. Open a file to compare it with its parent revision in VS Code’s diff editor. The bottom panel keeps the same selection and filters while you review the change.
+The package is written to the project root, for example `git-railmap-darwin-arm64.vsix`. For development, run `npm run build` and press **F5** in VS Code. Rebuild and restart the extension host after changes.
 
-### Repository switcher
+`npm run typecheck` checks the TypeScript interfaces. After building, `node tests/smoke.mjs` creates temporary repositories and checks discovery, search, merge parents, renames, deletions and snapshots.
 
-Open the dropdown immediately to the right of search to switch repositories without opening another VS Code window. The picker shows paths relative to the workspace so folders with the same name are easy to distinguish.
+## How it works
 
-```text
-✓ workspace           Parent repository
-  apps/web            Nested repository
-  services/web        Nested repository
-  vendor/shared       Git submodule
-```
+- The TypeScript extension launches the Rust executable for each request and exchanges JSON over standard input and output. Only discovered repositories can be selected in the webview.
+- Rust invokes the local Git CLI with argument arrays, parses history and file changes, and assigns lanes to the visible commit graph.
+- React renders only the visible rows and a small margin. The VS Code diff editor receives read-only snapshots from Git, including the old path for a renamed file.
 
-Git Railmap will discover independent repositories inside the parent folder even when they are not listed in `.gitmodules`. Initialized submodules will also appear. Ordinary folders stay part of their containing repository.
+## Scope and privacy
 
-Switching updates the branch list, graph, commit details, and file tree together. Each repository remembers its search, filters, selected commit, and scroll position. Switching only changes the view and leaves all working trees untouched.
+This is a read-only history browser. Switching repositories does not check out a branch. It does not stage, commit, fetch or push changes.
 
-## First milestone
-
-- [ ] Discover the parent repository, nested repositories, and initialized submodules.
-- [ ] Add the repository picker next to search and restore each repository’s view when switching back.
-
-- [ ] Draw the commit graph with branch names, tags, and a marker for `HEAD`.
-- [ ] Search by message or hash and filter by branch, author, date, and path.
-- [ ] Show commit details and a file tree with added, modified, deleted, and renamed files.
-- [ ] Open a file diff and let the reviewer choose a parent for merge commits.
+- The scanner walks workspace folders without following directory symlinks. It skips Git internals and common dependency, build and cache directories such as `node_modules`, `target` and `dist`. A repository inside a skipped directory can be opened as a separate workspace folder.
+- The first page contains up to 300 commits. Load more up to 10,000 per view or narrow the search. A filtered graph omits connections to hidden parents.
+- File comparison is for UTF-8 text up to 5 MiB per side. Binary previews are unavailable.
+- **Explain with AI** is optional. It requires an available VS Code language model. Only after confirmation, the chosen provider receives up to 4,000 characters of the commit message and up to 100 file paths with statuses. These may be sensitive. File contents are excluded, so the explanation can only infer intent.
 
 ## 中文
 
-Git Railmap 是一款规划中的 VS Code Git 插件，灵感来自 JetBrains IDE 的 Git 日志视图。项目目前处于设计阶段，尚无可安装版本。
+Git Railmap 把提交历史、分支图和文件变更放在 VS Code 底部面板。当前版本是只读 MVP，已在 Apple Silicon Mac 上验证。
 
-假设你想查清一次合并为什么改动了某个文件。你可以在底部面板按路径筛选提交，沿左侧分支图找到合并点，在右侧文件树中选择文件，再指定要与哪个父提交对比。查看差异时，面板会保留筛选条件和选中位置。
+打开命令面板，执行 **Extensions: Install from VSIX...** 安装对应平台的扩展包。在受信任的 Git 工作区执行 **Git Railmap: Open Git Log** 即可打开面板。需要 VS Code 1.95 或更高版本，并确保能在命令行运行 Git。
 
-### 仓库切换
+- 搜索框右侧的下拉菜单会列出父仓库、嵌套的独立仓库和已初始化的子模块。切换时保留每个仓库的筛选条件、选中提交和滚动位置，不会切换分支或修改文件。
+- 可以用提交说明、哈希前缀、分支、作者邮箱、时间和相对路径筛选。拉取代码或新增仓库后，点击刷新按钮重新扫描。
+- 点击提交查看文件树，点击文件打开原生差异编辑器。合并提交支持选择要对比的父提交。单侧文件限 5 MiB，暂不提供二进制预览。
+- 可选的 **Explain with AI** 需要 VS Code 提供可用模型。确认后才会发送提交说明和变更路径等元数据，不会发送文件内容。
 
-搜索框右侧的仓库下拉菜单会列出父仓库、目录下的独立 Git 仓库和已初始化的子模块。即使子仓库没有登记在 `.gitmodules` 中，也会自动识别。菜单会用相对路径区分同名仓库，例如 `apps/web` 和 `services/web`。
-
-切换仓库时，分支列表、提交图、提交详情和文件树会一起更新。切回原仓库时，面板会恢复之前的搜索词、筛选条件、选中的提交和滚动位置。整个过程只切换视图，不会检出分支或修改工作区。
-
-## Feedback / 反馈
-
-[Open an issue](https://github.com/Saraph1nes/git-railmap/issues/new) to describe a Git history task you would like to see supported. 欢迎用中文或英文分享你希望在 VS Code 里完成的 Git 操作。
+[Report an issue / 反馈问题](https://github.com/Saraph1nes/git-railmap/issues/new)
