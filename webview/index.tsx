@@ -201,7 +201,7 @@ function Workspace({ repo, repos, switchRepo, scanning, refresh }: Props) {
             <nav>
               <span>Git Log</span>
               <button onClick={() => request({ method: "output" })}>
-                Railmap Logs
+                Better Git Graph Logs
               </button>
             </nav>
             <div className="filters">

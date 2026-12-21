@@ -6,12 +6,12 @@ import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
 
-const dir = realpathSync(mkdtempSync(join(tmpdir(), "railmap-fixture-")));
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "better-git-graph-fixture-")));
 const repo = join(dir, "workspace");
 const nested = join(repo, "apps", "web");
 const engine = resolve(
   "dist",
-  process.platform === "win32" ? "railmap.exe" : "railmap",
+  process.platform === "win32" ? "better-git-graph.exe" : "better-git-graph",
 );
 function git(cwd, ...args) {
   return execFileSync(

@@ -5,11 +5,11 @@ import { randomUUID } from "node:crypto";
 import type { Request, Detail, Repo } from "./types";
 
 export function activate(ctx: vscode.ExtensionContext) {
-  const output = vscode.window.createOutputChannel("Git Railmap", {
+  const output = vscode.window.createOutputChannel("Better Git Graph", {
     log: true,
   });
   const exe = ctx.asAbsolutePath(
-    process.platform === "win32" ? "dist/railmap.exe" : "dist/railmap",
+    process.platform === "win32" ? "dist/better-git-graph.exe" : "dist/better-git-graph",
   );
   const assets = vscode.Uri.joinPath(ctx.extensionUri, "dist", "web");
   const snapshots = new Map<string, string>();
@@ -66,7 +66,7 @@ export function activate(ctx: vscode.ExtensionContext) {
         ? await run<string>(repo, { method: "blob", hash, path })
         : "";
       const uri = vscode.Uri.from({
-        scheme: "git-railmap",
+        scheme: "better-git-graph",
         path: "/" + (hash?.slice(0, 8) || "empty") + "/" + path,
         query: randomUUID(),
       });
@@ -197,7 +197,7 @@ export function activate(ctx: vscode.ExtensionContext) {
         for (const child of active) child.kill();
       },
     },
-    vscode.workspace.registerTextDocumentContentProvider("git-railmap", {
+    vscode.workspace.registerTextDocumentContentProvider("better-git-graph", {
       provideTextDocumentContent(uri) {
         return snapshots.get(uri.toString());
       },
@@ -205,11 +205,11 @@ export function activate(ctx: vscode.ExtensionContext) {
     vscode.workspace.onDidCloseTextDocument((doc) =>
       snapshots.delete(doc.uri.toString()),
     ),
-    vscode.window.registerWebviewViewProvider("gitRailmap.log", provider, {
+    vscode.window.registerWebviewViewProvider("betterGitGraph.log", provider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
-    vscode.commands.registerCommand("gitRailmap.open", () =>
-      vscode.commands.executeCommand("gitRailmap.log.focus"),
+    vscode.commands.registerCommand("betterGitGraph.open", () =>
+      vscode.commands.executeCommand("betterGitGraph.log.focus"),
     ),
   );
 }
@@ -229,7 +229,7 @@ async function explain(detail: Detail) {
     {
       modal: true,
       detail:
-        "Git Railmap does not include file contents. The message and paths may contain private information.",
+        "Better Git Graph does not include file contents. The message and paths may contain private information.",
     },
     "Send",
   );

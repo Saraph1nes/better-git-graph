@@ -3,7 +3,7 @@ import { build as bundle } from "esbuild";
 import { copyFile, mkdir } from "node:fs/promises";
 
 await mkdir("dist", { recursive: true });
-const bin = process.platform === "win32" ? "railmap.exe" : "railmap";
+const bin = process.platform === "win32" ? "better-git-graph.exe" : "better-git-graph";
 await copyFile("target/release/" + bin, "dist/" + bin);
 await bundle({
   entryPoints: ["extension/index.ts"],

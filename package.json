@@ -1,13 +1,13 @@
 {
-  "name": "git-railmap",
-  "displayName": "Git Railmap",
+  "name": "better-git-graph",
+  "displayName": "Better Git Graph",
   "version": "0.1.0",
   "description": "Explore commit graphs, nested repositories and file diffs in the VS Code panel.",
   "publisher": "Saraph1nes",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Saraph1nes/git-railmap.git"
+    "url": "https://github.com/Saraph1nes/better-git-graph.git"
   },
   "engines": {
     "vscode": "^1.95.0"
@@ -31,26 +31,26 @@
   "contributes": {
     "commands": [
       {
-        "command": "gitRailmap.open",
-        "title": "Git Railmap: Open Git Log"
+        "command": "betterGitGraph.open",
+        "title": "Better Git Graph: Open Git Log"
       }
     ],
     "viewsContainers": {
       "panel": [
         {
-          "id": "git-railmap",
-          "title": "Git Railmap",
-          "icon": "railmap.svg"
+          "id": "better-git-graph",
+          "title": "Better Git Graph",
+          "icon": "better-git-graph.svg"
         }
       ]
     },
     "views": {
-      "git-railmap": [
+      "better-git-graph": [
         {
           "type": "webview",
-          "id": "gitRailmap.log",
+          "id": "betterGitGraph.log",
           "name": "Git Log",
-          "contextualTitle": "Git Railmap"
+          "contextualTitle": "Better Git Graph"
         }
       ]
     }
