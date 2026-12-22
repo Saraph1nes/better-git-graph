@@ -13,7 +13,8 @@ import {
   ArrowDown,
   ArrowUp,
 } from "lucide-react";
-import type { Commit, CommitAction } from "../extension/types";
+import type { Commit, CommitAction, CompareTarget } from "../extension/types";
+import { FileCompareItems } from "./FileCompareItems";
 import { useI18n } from "./i18n";
 
 function RemoteDualIcon() {
@@ -45,6 +46,7 @@ interface Props {
   hasChild: boolean;
   hasParent: boolean;
   onAction: (action: CommitAction) => void;
+  onCompareFile?: (target: CompareTarget) => void;
   onGoToChild: () => void;
   onGoToParent: () => void;
   onClose: () => void;
@@ -57,6 +59,7 @@ export function CommitContextMenu({
   hasChild,
   hasParent,
   onAction,
+  onCompareFile,
   onGoToChild,
   onGoToParent,
   onClose,
@@ -117,11 +120,19 @@ export function CommitContextMenu({
       style={{ left: pos.left, top: pos.top }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {onCompareFile && (
+        <FileCompareItems
+          onCompare={(target) => run(() => onCompareFile(target))}
+        />
+      )}
       <button role="menuitem" onClick={() => run(() => onAction("copyHash"))}>
         <Copy />
         <span>{t.copyRevisionNumber}</span>
       </button>
-      <button role="menuitem" onClick={() => run(() => onAction("createPatch"))}>
+      <button
+        role="menuitem"
+        onClick={() => run(() => onAction("createPatch"))}
+      >
         <SquarePlus />
         <span>{t.createPatch}</span>
       </button>

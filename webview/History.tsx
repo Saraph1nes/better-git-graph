@@ -1,5 +1,11 @@
 import { useState, useLayoutEffect, useRef } from "react";
-import type { Commit, CommitAction, Lane, History } from "../extension/types";
+import type {
+  Commit,
+  CommitAction,
+  CompareTarget,
+  Lane,
+  History,
+} from "../extension/types";
 import type { ViewState } from "./api";
 import { persist } from "./api";
 import { CommitContextMenu } from "./CommitContextMenu";
@@ -87,6 +93,7 @@ interface Props {
   select: (hash: string) => void;
   more: () => void;
   onCommitAction: (commit: Commit, action: CommitAction) => void;
+  onCompareFile: (hash: string, target: CompareTarget) => void;
 }
 export function HistoryList({
   data,
@@ -95,6 +102,7 @@ export function HistoryList({
   select,
   more,
   onCommitAction,
+  onCompareFile,
 }: Props) {
   const { t } = useI18n();
   const element = useRef<HTMLDivElement>(null);
@@ -219,6 +227,11 @@ export function HistoryList({
           hasChild={Boolean(childOf(menu.commit.hash))}
           hasParent={Boolean(parentOf(menu.commit))}
           onAction={(action) => onCommitAction(menu.commit, action)}
+          onCompareFile={
+            view.filters.fileHistory
+              ? (target) => onCompareFile(menu.commit.hash, target)
+              : undefined
+          }
           onGoToChild={() => {
             const target = childOf(menu.commit.hash);
             if (target) jumpToHash(target);

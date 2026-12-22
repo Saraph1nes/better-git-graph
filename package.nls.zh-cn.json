@@ -1,0 +1,7 @@
+{
+  "fileHistory": "查看文件 Git 历史记录",
+  "selectionHistory": "查看选区 Git 历史记录",
+  "compareFileWithCommit": "与指定提交对比…",
+  "compareFileWithHead": "与 HEAD 对比",
+  "compareFileWithLocal": "与其他本地文件对比…"
+}

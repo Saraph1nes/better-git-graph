@@ -23,7 +23,8 @@ import {
   Settings2,
   UserRound,
 } from "lucide-react";
-import type { Detail, Change } from "../extension/types";
+import type { Detail, Change, CompareTarget } from "../extension/types";
+import { FileCompareItems } from "./FileCompareItems";
 import { SearchSelect } from "./SearchSelect";
 import { request } from "./api";
 import { useI18n } from "./i18n";
@@ -89,9 +90,11 @@ function ellipsizePath(path: string, maxWidth: number, font: string) {
   const render = (head: number, tail: number) =>
     head + tail >= parts.length
       ? parts.join("/")
-      : [...parts.slice(0, head), "...", ...parts.slice(parts.length - tail)].join(
-          "/",
-        );
+      : [
+          ...parts.slice(0, head),
+          "...",
+          ...parts.slice(parts.length - tail),
+        ].join("/");
   let head = 1;
   let tail = 1;
   let best = render(head, tail);
@@ -103,7 +106,10 @@ function ellipsizePath(path: string, maxWidth: number, font: string) {
       continue;
     }
     const grownHead = render(head + 1, tail);
-    if (head + 1 + tail < parts.length && textWidth(grownHead, font) <= maxWidth) {
+    if (
+      head + 1 + tail < parts.length &&
+      textWidth(grownHead, font) <= maxWidth
+    ) {
       head += 1;
       best = grownHead;
       continue;
@@ -141,13 +147,7 @@ function absolutePath(repo: string, relative: string) {
   return repo.replace(/[\\/]$/, "") + sep + relative.replace(/\//g, sep);
 }
 
-function HoverPath({
-  path,
-  children,
-}: {
-  path: string;
-  children: ReactNode;
-}) {
+function HoverPath({ path, children }: { path: string; children: ReactNode }) {
   const timer = useRef<number>(0);
   const [tip, setTip] = useState<{ x: number; y: number } | null>(null);
   const clear = () => {
@@ -190,12 +190,14 @@ function HoverPath({
 function FileMenu({
   x,
   y,
+  onCompare,
   onCopyRelative,
   onCopyAbsolute,
   onClose,
 }: {
   x: number;
   y: number;
+  onCompare: (target: CompareTarget) => void;
   onCopyRelative: () => void;
   onCopyAbsolute: () => void;
   onClose: () => void;
@@ -236,6 +238,12 @@ function FileMenu({
       style={{ left: pos.left, top: pos.top }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <FileCompareItems
+        onCompare={(target) => {
+          onClose();
+          onCompare(target);
+        }}
+      />
       <button
         role="menuitem"
         onClick={() => {
@@ -283,7 +291,7 @@ function FileRow({
   name: string;
   index: number;
   repo: string;
-  open: (i: number) => void;
+  open: (i: number, target?: CompareTarget) => void;
   onCopyFailed: () => void;
 }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -318,6 +326,7 @@ function FileRow({
         <FileMenu
           x={menu.x}
           y={menu.y}
+          onCompare={(target) => open(index, target)}
           onCopyRelative={() => copy(file.path)}
           onCopyAbsolute={() => copy(absolutePath(repo, file.path))}
           onClose={() => setMenu(null)}
@@ -337,7 +346,7 @@ function FileTree({
   node: Tree;
   prefix?: string;
   repo: string;
-  open: (i: number) => void;
+  open: (i: number, target?: CompareTarget) => void;
   onCopyFailed: () => void;
 }) {
   return (
@@ -345,7 +354,10 @@ function FileTree({
       {[...node.folders].map(([dir, sub]) => {
         const compact = compactFolder(dir, sub);
         const full = prefix ? prefix + "/" + compact.label : compact.label;
-        if (compact.node.folders.size === 0 && compact.node.files.length === 1) {
+        if (
+          compact.node.folders.size === 0 &&
+          compact.node.files.length === 1
+        ) {
           const item = compact.node.files[0];
           return (
             <FileRow
@@ -480,9 +492,9 @@ export function Details({ repo, hash }: { repo: string; hash: string }) {
           <FileTree
             node={root}
             repo={repo}
-            open={(index) => {
+            open={(index, target) => {
               setError("");
-              request({ method: "diff", ...params, index }).catch((e) =>
+              request({ method: "diff", ...params, index, target }).catch((e) =>
                 setError(e.message),
               );
             }}
@@ -580,7 +592,9 @@ export function Details({ repo, hash }: { repo: string; hash: string }) {
                     <p className="explain-dialog-model">{model}</p>
                   </div>
                 </div>
-                <p className="explain-dialog-detail">{t.explainConfirmDetail}</p>
+                <p className="explain-dialog-detail">
+                  {t.explainConfirmDetail}
+                </p>
                 <label className="explain-dialog-check">
                   <input
                     type="checkbox"
@@ -643,7 +657,11 @@ export function Details({ repo, hash }: { repo: string; hash: string }) {
                 const result = await request<
                   string | { needConfirm: true; destination: string }
                 >({ method: "explain", ...params });
-                if (result && typeof result === "object" && result.needConfirm) {
+                if (
+                  result &&
+                  typeof result === "object" &&
+                  result.needConfirm
+                ) {
                   setConfirm(true);
                   return;
                 }

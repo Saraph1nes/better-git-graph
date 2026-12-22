@@ -5,7 +5,11 @@ import { join } from "node:path";
 
 await mkdir("dist", { recursive: true });
 const bin = process.platform === "win32" ? "better-git-graph.exe" : "better-git-graph";
-const releaseDir = join("target", process.env.CARGO_BUILD_TARGET || "", "release");
+const releaseDir = join(
+  process.env.CARGO_TARGET_DIR || "target",
+  process.env.CARGO_BUILD_TARGET || "",
+  "release",
+);
 await copyFile(join(releaseDir, bin), join("dist", bin));
 await bundle({
   entryPoints: ["extension/index.ts"],

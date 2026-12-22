@@ -1,11 +1,18 @@
 export type Repo = { id: string; label: string };
 export type Info = { branches: string[]; authors: string[]; current: string };
+export type LineRange = { start: number; end: number };
+export type EditorHistory = {
+  repo: string;
+  path: string;
+  lines?: LineRange & { revision: string };
+};
 export type Filters = {
   query: string;
   branch: string;
   author: string;
   days: number;
   path: string;
+  fileHistory?: Pick<EditorHistory, "lines">;
 };
 export type Commit = {
   hash: string;
@@ -23,6 +30,7 @@ export type Lane = {
 };
 export type History = { rows: Commit[]; graph: Lane[]; more: boolean };
 export type Change = { path: string; before: string; status: string };
+export type CompareTarget = "commit" | "head" | "local";
 export type Detail = Omit<Commit, "subject" | "refs"> & {
   message: string;
   email: string;
@@ -60,6 +68,14 @@ export type Request =
       hash: string;
       parent: number;
       index: number;
+      target?: CompareTarget;
+    }
+  | {
+      method: "compareHistoryFile";
+      repo: string;
+      path: string;
+      hash: string;
+      target: CompareTarget;
     }
   | {
       method: "commitAction";

@@ -1,19 +1,24 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
   ChevronRight,
   RefreshCw,
   ListRestart,
   GitBranch,
+  FileText,
   Settings2,
+  TextSelect,
+  X,
 } from "lucide-react";
-import { request, state, persist, initial } from "./api";
+import { request, state, persist, initial, type ViewState } from "./api";
 import { dictionaries, LangContext, useI18n, type Lang } from "./i18n";
 import type {
   Commit,
   CommitAction,
+  EditorHistory,
   History,
   Info,
   Repo,
@@ -30,8 +35,17 @@ function defaultLang(): Lang {
   return navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
 }
 
+function newView(filters: Filters): ViewState {
+  return { filters, selected: "", scroll: 0, limit: 300 };
+}
+
 function App() {
   const [lang, setLangState] = useState<Lang>(defaultLang);
+  // Keep editor history separate from the repository's saved filters and scroll.
+  const [editorView, setEditorView] = useState<{
+    repo: string;
+    view: ViewState;
+  }>();
   const setLang = (next: Lang) => {
     setLangState((state.lang = next));
     persist();
@@ -39,6 +53,17 @@ function App() {
   useEffect(() => {
     let active = true;
     const onMsg = ({ data }: MessageEvent) => {
+      if (data?.editorHistory) {
+        const { repo, path, lines }: EditorHistory = data.editorHistory;
+        setEditorView({
+          repo,
+          view: newView({ ...initial, path, fileHistory: { lines } }),
+        });
+        setCurrent((state.current = repo));
+        setLogs(false);
+        setVersion((v) => v + 1);
+        persist();
+      }
       if (data?.lang === "zh" || data?.lang === "en") {
         setLangState((state.lang = data.lang));
         persist();
@@ -149,13 +174,17 @@ function App() {
         </div>
       </LangContext.Provider>
     );
+  const scoped = editorView?.repo === current ? editorView.view : undefined;
   return (
     <LangContext.Provider value={{ lang, setLang, t }}>
       <Workspace
-        key={current + ":" + version}
+        key={`${current}:${version}:${!!scoped}`}
+        view={scoped ?? (state.views[current] ??= newView(initial))}
+        closeFileHistory={() => setEditorView(undefined)}
         repos={repos}
         repo={current}
         switchRepo={(id) => {
+          setEditorView(undefined);
           setCurrent((state.current = id));
           persist();
         }}
@@ -170,6 +199,8 @@ function App() {
 }
 
 type Props = {
+  view: ViewState;
+  closeFileHistory: () => void;
   repo: string;
   repos: Repo[];
   switchRepo: (repo: string) => void;
@@ -180,6 +211,8 @@ type Props = {
   setLogs: (value: boolean) => void;
 };
 function Workspace({
+  view,
+  closeFileHistory,
   repo,
   repos,
   switchRepo,
@@ -190,12 +223,6 @@ function Workspace({
   setLogs,
 }: Props) {
   const { t } = useI18n();
-  const view = (state.views[repo] ??= {
-    filters: initial,
-    selected: "",
-    scroll: 0,
-    limit: 300,
-  });
   const [filters, setFilters] = useState(view.filters);
   const [limit, setLimit] = useState(view.limit);
   const [selected, setSelected] = useState(view.selected);
@@ -261,7 +288,7 @@ function Workspace({
             if (!ignore) setPending(false);
           });
       },
-      filters.query || filters.path ? 240 : 0,
+      filters.query || (filters.path && !filters.fileHistory) ? 240 : 0,
     );
     return () => {
       ignore = true;
@@ -269,7 +296,13 @@ function Workspace({
     };
   }, [repo, filters, limit, view]);
 
-  const active = Object.values(filters).some(Boolean);
+  const { fileHistory } = filters;
+  const active = fileHistory
+    ? !!(filters.query || filters.author || filters.days)
+    : Object.values(filters).some(Boolean);
+  const resetFilters = () =>
+    update(fileHistory ? { query: "", author: "", days: 0 } : initial);
+  const lines = fileHistory?.lines;
   const currentBranch = "refs/heads/" + info?.current;
   const leftWidth = !left ? "34px" : !right ? "calc(100% - 34px)" : split + "%";
   return (
@@ -323,7 +356,44 @@ function Workspace({
               <Logs />
             ) : (
               <>
-                <div className="filters">
+                {fileHistory && (
+                  <div
+                    className="history-scope"
+                    data-scope={lines ? "selection" : "file"}
+                  >
+                    <strong role="status">
+                      {lines ? <TextSelect /> : <FileText />}
+                      {lines ? t.selectionHistory : t.fileHistory}
+                    </strong>
+                    <span className="truncate" title={filters.path}>
+                      <bdi dir="ltr">{filters.path}</bdi>
+                    </span>
+                    {lines && (
+                      <button
+                        className="scope-lines"
+                        title={`${t.showFileHistory} · ${lines.revision.slice(0, 8)}`}
+                        aria-label={`${t.showFileHistory} · L${lines.start}–${lines.end}`}
+                        onClick={() => update({ fileHistory: {} })}
+                      >
+                        L{lines.start}
+                        {lines.end !== lines.start && `–${lines.end}`}
+                        <X />
+                      </button>
+                    )}
+                    <button
+                      className="scope-back"
+                      title={t.closeFileHistory}
+                      aria-label={t.closeFileHistory}
+                      onClick={closeFileHistory}
+                    >
+                      <ArrowLeft />
+                      <span>{t.closeFileHistory}</span>
+                    </button>
+                  </div>
+                )}
+                <div
+                  className={fileHistory ? "filters file-filters" : "filters"}
+                >
                   <input
                     type="search"
                     placeholder={t.textOrHash}
@@ -342,19 +412,21 @@ function Workspace({
                     }))}
                     onChange={switchRepo}
                   />
-                  <SearchSelect
-                    label={t.branch}
-                    placeholder={t.searchBranches}
-                    value={filters.branch}
-                    options={[
-                      { value: "", label: t.allBranches },
-                      ...(info?.branches ?? []).map((value) => ({
-                        value,
-                        label: value.replace(/^refs\/(heads|remotes)\//, ""),
-                      })),
-                    ]}
-                    onChange={(branch) => update({ branch })}
-                  />
+                  {!fileHistory && (
+                    <SearchSelect
+                      label={t.branch}
+                      placeholder={t.searchBranches}
+                      value={filters.branch}
+                      options={[
+                        { value: "", label: t.allBranches },
+                        ...(info?.branches ?? []).map((value) => ({
+                          value,
+                          label: value.replace(/^refs\/(heads|remotes)\//, ""),
+                        })),
+                      ]}
+                      onChange={(branch) => update({ branch })}
+                    />
+                  )}
                   <SearchSelect
                     label={t.author}
                     placeholder={t.searchUsers}
@@ -381,15 +453,17 @@ function Workspace({
                     ]}
                     onChange={(days) => update({ days: Number(days) })}
                   />
-                  <input
-                    type="search"
-                    placeholder="src/"
-                    title={t.pathTitle}
-                    aria-label={t.pathLabel}
-                    value={filters.path}
-                    onChange={(e) => update({ path: e.target.value })}
-                  />
-                  {info && (
+                  {!fileHistory && (
+                    <input
+                      type="search"
+                      placeholder="src/"
+                      title={t.pathTitle}
+                      aria-label={t.pathLabel}
+                      value={filters.path}
+                      onChange={(e) => update({ path: e.target.value })}
+                    />
+                  )}
+                  {!fileHistory && info && (
                     <button
                       className="branch"
                       title={t.filterCurrentBranch + " · " + info.current}
@@ -412,7 +486,7 @@ function Workspace({
                     title={t.resetFilters}
                     className="reset"
                     disabled={!active}
-                    onClick={() => update(initial)}
+                    onClick={resetFilters}
                   >
                     <ListRestart />
                   </button>
@@ -443,17 +517,26 @@ function Workspace({
                         parents: commit.parents,
                       }).catch((e) => setError(e.message));
                     }}
+                    onCompareFile={(hash, target) => {
+                      setError("");
+                      request({
+                        method: "compareHistoryFile",
+                        repo,
+                        hash,
+                        path: filters.path,
+                        target,
+                      }).catch((e) => setError(e.message));
+                    }}
                   />
                 ) : (
                   !pending &&
                   !error && (
                     <div className="empty">
-                      {active ? t.noMatchingCommits : t.noCommitsYet}
+                      {active || fileHistory
+                        ? t.noMatchingCommits
+                        : t.noCommitsYet}
                       {active && (
-                        <button
-                          className="outline"
-                          onClick={() => update(initial)}
-                        >
+                        <button className="outline" onClick={resetFilters}>
                           {t.clearFilters}
                         </button>
                       )}

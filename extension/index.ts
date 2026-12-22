@@ -1,12 +1,14 @@
 import * as vscode from "vscode";
 import { execFile } from "node:child_process";
-import { basename, relative, sep } from "node:path";
+import { basename, dirname, relative, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 import { createAI } from "./ai";
+import { createFileDiff } from "./fileDiff";
 import { runCommitAction } from "./gitActions";
+import { committedLines, selectedLines } from "./selection";
 import { traceEntry } from "./trace";
-import type { Request, Detail, Repo } from "./types";
+import type { Request, Detail, EditorHistory, Repo } from "./types";
 
 export function activate(ctx: vscode.ExtensionContext) {
   const ai = createAI(ctx);
@@ -125,50 +127,75 @@ export function activate(ctx: vscode.ExtensionContext) {
     });
   }
 
-  async function diff(
-    repo: string,
-    detail: Detail,
-    parent: number,
-    index: number,
-    operation: string,
-  ) {
-    const file = detail.files[index];
-    if (!file) throw Error("No file at this position.");
-    const base = detail.parents[parent];
-    async function snapshot(hash: string | undefined, path: string) {
-      const text = hash
-        ? await run<string>(repo, { method: "blob", hash, path }, operation)
-        : "";
-      const uri = vscode.Uri.from({
-        scheme: "better-git-graph",
-        path: "/" + (hash?.slice(0, 8) || "empty") + "/" + path,
-        query: randomUUID(),
-      });
-      return { uri, text };
-    }
-    const sides = await Promise.all([
-      snapshot(file.status === "A" ? undefined : base, file.before),
-      snapshot(file.status === "D" ? undefined : detail.hash, file.path),
-    ]);
-    for (const side of sides) snapshots.set(side.uri.toString(), side.text);
-    const title =
-      basename(file.path) +
-      " (" +
-      (base?.slice(0, 8) || "empty") +
-      " ↔ " +
-      detail.hash.slice(0, 8) +
-      ")";
-    try {
-      await vscode.commands.executeCommand(
-        "vscode.diff",
-        sides[0].uri,
-        sides[1].uri,
-        title,
-        { preview: true },
+  const fileDiff = createFileDiff(run, snapshots, getLang);
+
+  let historySequence = 0;
+  let pendingHistory: EditorHistory | undefined;
+  let deliverHistory: (() => void) | undefined;
+
+  async function openHistory(selection: boolean) {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor || editor.document.uri.scheme !== "file") return;
+    const zh = getLang() === "zh";
+    const { document } = editor;
+    const range = selection
+      ? editor.selections.find((s) => !s.isEmpty)
+      : undefined;
+    if (selection && !range) return;
+    if (!vscode.workspace.getWorkspaceFolder(document.uri)) {
+      void vscode.window.showInformationMessage(
+        zh
+          ? "请先在工作区打开文件所在的 Git 仓库。"
+          : "Open the file’s Git repository in the workspace first.",
       );
+      return;
+    }
+    const id = ++historySequence;
+    pendingHistory = undefined;
+    const buffer = range ? document.getText() : "";
+    try {
+      const target = await run<{
+        repo: string;
+        path: string;
+        revision: string;
+        text: string | null;
+      } | null>(
+        dirname(document.uri.fsPath),
+        { method: "editor", name: basename(document.uri.fsPath), selection },
+        "#" + ++sequence + " editor",
+      );
+      if (id !== historySequence) return;
+      if (!target) {
+        void vscode.window.showInformationMessage(
+          zh
+            ? "当前提交中没有该文件，无法查看历史记录。"
+            : "This file does not exist in the current commit.",
+        );
+        return;
+      }
+      const { repo, path, revision, text } = target;
+      const history: EditorHistory = { repo, path };
+      if (range) {
+        const lines = committedLines(text ?? "", buffer, selectedLines(range));
+        if (!lines) {
+          void vscode.window.showInformationMessage(
+            zh
+              ? "无法在当前提交中定位选区，请尝试查看文件 Git 历史记录。"
+              : "Could not locate the selection in HEAD. Try viewing file history.",
+          );
+          return;
+        }
+        history.lines = { ...lines, revision };
+      }
+      pendingHistory = history;
+      await vscode.commands.executeCommand("betterGitGraph.log.focus");
+      if (id === historySequence) deliverHistory?.();
     } catch (e) {
-      for (const side of sides) snapshots.delete(side.uri.toString());
-      throw e;
+      if (id !== historySequence) return;
+      pendingHistory = undefined;
+      void vscode.window.showErrorMessage(
+        e instanceof Error ? e.message : String(e),
+      );
     }
   }
 
@@ -178,6 +205,18 @@ export function activate(ctx: vscode.ExtensionContext) {
       panel = web;
       let allowed = new Set<string>();
       let generation = 0;
+      let scanRequest: number | undefined;
+      // A cold webview may not have installed its listeners when focus resolves.
+      // Wait for its scan and use only repositories verified by that scan.
+      deliverHistory = () => {
+        if (!pendingHistory || !generation) return;
+        if (allowed.has(pendingHistory.repo)) {
+          void web.postMessage({ editorHistory: pendingHistory });
+          pendingHistory = undefined;
+        } else if (scanRequest === undefined) {
+          void web.postMessage({ refresh: true });
+        }
+      };
       async function dispatch(req: Request, requestId: number) {
         if (req.method === "openSettings") return openSettings();
         if (req.method === "aiLabel") return ai.current();
@@ -189,6 +228,7 @@ export function activate(ctx: vscode.ExtensionContext) {
         }
         if (req.method === "scan") {
           const id = ++generation;
+          scanRequest = requestId;
           const folders = vscode.workspace.workspaceFolders ?? [];
           const roots = folders.map((f) => f.uri.fsPath);
           function describe(path: string): Repo {
@@ -216,7 +256,10 @@ export function activate(ctx: vscode.ExtensionContext) {
                 ({ name, path, found, verified }) => {
                   if (generation !== id) return;
                   // Ordinary progress paths are not necessarily repositories.
-                  if (verified) allowed.add(path);
+                  if (verified) {
+                    allowed.add(path);
+                    deliverHistory?.();
+                  }
                   void web.postMessage({
                     id: requestId,
                     scanProgress: {
@@ -230,6 +273,15 @@ export function activate(ctx: vscode.ExtensionContext) {
             : [];
           if (generation !== id) throw Error("Workspace changed");
           allowed = new Set(paths);
+          if (pendingHistory && !allowed.has(pendingHistory.repo)) {
+            pendingHistory = undefined;
+            void vscode.window.showInformationMessage(
+              getLang() === "zh"
+                ? "未扫描到该仓库，请将仓库根目录添加到工作区。"
+                : "Repository not found. Add its root to the workspace.",
+            );
+          }
+          deliverHistory?.();
           return paths.map(describe);
         }
         if (!("repo" in req) || !allowed.has(req.repo))
@@ -240,6 +292,14 @@ export function activate(ctx: vscode.ExtensionContext) {
           case "log":
           case "detail":
             return run(repo, req, operation);
+          case "compareHistoryFile":
+            return fileDiff.history(
+              repo,
+              req.path,
+              req.hash,
+              req.target,
+              operation,
+            );
           case "diff":
           case "explain": {
             const detail = await run<Detail>(
@@ -252,7 +312,14 @@ export function activate(ctx: vscode.ExtensionContext) {
               operation,
             );
             if (req.method === "diff")
-              return diff(repo, detail, req.parent, req.index, operation);
+              return fileDiff.detail(
+                repo,
+                detail,
+                req.parent,
+                req.index,
+                operation,
+                req.target,
+              );
             return ai.explain(detail, {
               confirmed: req.confirmed,
               remember: req.remember,
@@ -293,11 +360,16 @@ export function activate(ctx: vscode.ExtensionContext) {
             id,
             error: e instanceof Error ? e.message : String(e),
           });
+        } finally {
+          if (id === scanRequest) scanRequest = undefined;
         }
       });
       view.onDidDispose(() => {
         generation++;
-        if (panel === web) panel = undefined;
+        if (panel === web) {
+          panel = undefined;
+          deliverHistory = undefined;
+        }
         onFolders.dispose();
         onConfig.dispose();
         onMessage.dispose();
@@ -339,6 +411,26 @@ export function activate(ctx: vscode.ExtensionContext) {
       webviewOptions: { retainContextWhenHidden: true },
     }),
     vscode.commands.registerCommand("betterGitGraph.configureAI", openSettings),
+    vscode.commands.registerCommand("betterGitGraph.fileHistory", () =>
+      openHistory(false),
+    ),
+    vscode.commands.registerCommand("betterGitGraph.selectionHistory", () =>
+      openHistory(true),
+    ),
+    ...(["commit", "head", "local"] as const).map((target) =>
+      vscode.commands.registerCommand(
+        `betterGitGraph.compareFileWith${target[0].toUpperCase()}${target.slice(1)}`,
+        async () => {
+          try {
+            await fileDiff.editor(target, "#" + ++sequence + " compareFile");
+          } catch (e) {
+            void vscode.window.showErrorMessage(
+              e instanceof Error ? e.message : String(e),
+            );
+          }
+        },
+      ),
+    ),
     vscode.commands.registerCommand("betterGitGraph.clearAIKey", async () => {
       await ai.clearKey();
       void panel?.postMessage({ aiLabel: ai.current() });

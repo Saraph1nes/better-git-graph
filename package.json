@@ -2,7 +2,7 @@
   "name": "better-git-graph",
   "displayName": "Better Git Graph",
   "icon": "better-git-graph.png",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Explore commit graphs, nested repositories and file diffs in the VS Code panel.",
   "publisher": "Saraph1nes",
   "license": "MIT",
@@ -43,6 +43,36 @@
         }
       },
       {
+        "command": "betterGitGraph.fileHistory",
+        "title": "%fileHistory%",
+        "category": "Better Git Graph",
+        "enablement": "resourceScheme == file"
+      },
+      {
+        "command": "betterGitGraph.selectionHistory",
+        "title": "%selectionHistory%",
+        "category": "Better Git Graph",
+        "enablement": "resourceScheme == file && editorHasSelection"
+      },
+      {
+        "command": "betterGitGraph.compareFileWithCommit",
+        "title": "%compareFileWithCommit%",
+        "category": "Better Git Graph",
+        "enablement": "resourceScheme == file"
+      },
+      {
+        "command": "betterGitGraph.compareFileWithHead",
+        "title": "%compareFileWithHead%",
+        "category": "Better Git Graph",
+        "enablement": "resourceScheme == file"
+      },
+      {
+        "command": "betterGitGraph.compareFileWithLocal",
+        "title": "%compareFileWithLocal%",
+        "category": "Better Git Graph",
+        "enablement": "resourceScheme == file"
+      },
+      {
         "command": "betterGitGraph.configureAI",
         "title": "Better Git Graph: Configure AI"
       },
@@ -70,7 +100,42 @@
         }
       ]
     },
+    "submenus": [
+      {
+        "id": "betterGitGraph.editorHistory",
+        "label": "Better Git Graph"
+      }
+    ],
     "menus": {
+      "editor/context": [
+        {
+          "submenu": "betterGitGraph.editorHistory",
+          "when": "resourceScheme == file",
+          "group": "6_betterGitGraph@1"
+        }
+      ],
+      "betterGitGraph.editorHistory": [
+        {
+          "command": "betterGitGraph.fileHistory",
+          "group": "1_history@1"
+        },
+        {
+          "command": "betterGitGraph.selectionHistory",
+          "group": "1_history@2"
+        },
+        {
+          "command": "betterGitGraph.compareFileWithCommit",
+          "group": "2_compare@1"
+        },
+        {
+          "command": "betterGitGraph.compareFileWithHead",
+          "group": "2_compare@2"
+        },
+        {
+          "command": "betterGitGraph.compareFileWithLocal",
+          "group": "2_compare@3"
+        }
+      ],
       "scm/title": [
         {
           "command": "betterGitGraph.open",
@@ -174,6 +239,7 @@
     "@types/react-dom": "^19.1.0",
     "@types/vscode": "1.95.0",
     "@vscode/vsce": "^4.1.1",
+    "diff": "^9.0.0",
     "esbuild": "^0.27.0",
     "lucide-react": "^0.562.0",
     "react": "^19.2.0",

@@ -9,10 +9,12 @@ import {
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const dir = realpathSync(mkdtempSync(join(tmpdir(), "better-git-graph-fixture-")));
+const dir = realpathSync(
+  mkdtempSync(join(tmpdir(), "better-git-graph-fixture-")),
+);
 const repo = join(dir, "workspace");
 const nested = join(repo, "apps", "web");
 const engine = resolve(
@@ -135,6 +137,83 @@ try {
   );
   init(nested);
   commit("README.md", "# Web", "Set up web client", nested);
+  const original = commit("source.ts", "one\ntwo\n", "Initial lines", nested);
+  mkdirSync(join(nested, "src"));
+  const renamed = "src/a [test].ts";
+  git(nested, "mv", "source.ts", renamed);
+  git(nested, "commit", "-qm", "Move file");
+  const moved = git(nested, "rev-parse", "HEAD");
+  const updated = commit(renamed, "one\nupdated\n", "Edit second line", nested);
+  const latest = commit(renamed, "first\nupdated\n", "Edit first line", nested);
+  const editor = read(
+    "editor",
+    { name: basename(renamed), selection: true },
+    join(nested, dirname(renamed)),
+  );
+  assert.deepEqual(editor, {
+    repo: nested,
+    path: renamed,
+    revision: latest,
+    text: "first\nupdated\n",
+  });
+  assert.equal(
+    read("editor", { name: "untracked", selection: false }, nested),
+    null,
+  );
+  const fileLog = (fileHistory, query = "", limit = 100) =>
+    read(
+      "log",
+      { filters: { ...filters, path: renamed, fileHistory, query }, limit },
+      nested,
+    );
+  const selection = { lines: { start: 2, end: 2, revision: latest } };
+  assert.deepEqual(
+    fileLog({}).rows.map((r) => r.hash),
+    [latest, updated, moved, original],
+  );
+  assert.deepEqual(
+    fileLog(selection).rows.map((r) => r.hash),
+    [updated, original],
+  );
+  assert.equal(fileLog(selection, "", 1).more, true);
+  assert.equal(fileLog(selection, "second").rows[0].hash, updated);
+  assert.equal(fileLog(selection, original.slice(0, 8)).rows[0].hash, original);
+  assert.equal(fileLog(selection, latest.slice(0, 8)).rows.length, 0);
+  const version = (from, to, file = renamed) =>
+    read("version", { from, to, path: file }, nested);
+  assert.deepEqual(version(moved, "HEAD"), {
+    hash: latest,
+    path: renamed,
+    exists: true,
+  });
+  assert.deepEqual(version(latest, updated.slice(0, 8)), {
+    hash: updated,
+    path: renamed,
+    exists: true,
+  });
+  assert.deepEqual(version(moved, original), {
+    hash: original,
+    path: "source.ts",
+    exists: true,
+  });
+  assert.equal(version(latest, original).path, "source.ts");
+  assert.deepEqual(version(original, moved, "source.ts"), {
+    hash: moved,
+    path: renamed,
+    exists: true,
+  });
+  const beforeCreation = git(nested, "rev-parse", `${original}^`);
+  assert.equal(version(latest, beforeCreation).exists, false);
+  const invalid = spawnSync(engine, [], {
+    cwd: nested,
+    input: JSON.stringify({
+      method: "version",
+      from: latest,
+      to: "--all",
+      path: renamed,
+    }),
+  });
+  assert.notEqual(invalid.status, 0);
   const shared = join(dir, "shared");
   init(shared);
   commit("shared.md", "Shared", "Shared module", shared);
@@ -185,10 +264,7 @@ try {
     verified.map((event) => event.found),
     [1, 2, 3, 4],
   );
-  assert.deepEqual(
-    verified.map((event) => event.path).sort(),
-    expected,
-  );
+  assert.deepEqual(verified.map((event) => event.path).sort(), expected);
   // One Git probe per candidate, including the invalid gitfile.
   assert.equal(lines.filter((line) => line.startsWith("BGG_TRACE ")).length, 5);
   assert.deepEqual(read("scan", { roots: [repo, skipped] }), [
