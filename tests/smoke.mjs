@@ -1,10 +1,16 @@
 // Run with node tests/smoke.mjs after npm run build.
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  mkdtempSync,
+  mkdirSync,
+  realpathSync,
+  writeFileSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
-import { realpathSync } from "node:fs";
 
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "better-git-graph-fixture-")));
 const repo = join(dir, "workspace");
@@ -151,6 +157,45 @@ try {
   assert.deepEqual(read("scan", { roots: [repo] }), [
     repo,
     nested,
+    join(repo, "vendor", "shared"),
+  ]);
+  const worktree = join(nested, "linked");
+  git(nested, "worktree", "add", "-q", "--detach", worktree);
+  const skipped = join(repo, "node_modules", "dep");
+  init(skipped);
+  if (process.platform !== "win32")
+    symlinkSync(repo, join(nested, "loop"), "dir");
+  mkdirSync(join(repo, "broken"));
+  writeFileSync(join(repo, "broken", ".git"), "gitdir: missing\n");
+  const scan = spawnSync(engine, [], {
+    cwd: repo,
+    input: JSON.stringify({ method: "scan", roots: [repo, repo, nested] }),
+    encoding: "utf8",
+    env: { ...process.env, BETTER_GIT_GRAPH_TRACE: "1" },
+  });
+  assert.equal(scan.status, 0, scan.stderr);
+  const expected = [repo, nested, worktree, join(repo, "vendor", "shared")];
+  assert.deepEqual(JSON.parse(scan.stdout), expected);
+  const lines = scan.stderr.split("\n");
+  const verified = lines
+    .filter((line) => line.startsWith("BGG_SCAN "))
+    .map((line) => JSON.parse(line.slice("BGG_SCAN ".length)))
+    .filter((event) => event.verified);
+  assert.deepEqual(
+    verified.map((event) => event.found),
+    [1, 2, 3, 4],
+  );
+  assert.deepEqual(
+    verified.map((event) => event.path).sort(),
+    expected,
+  );
+  // One Git probe per candidate, including the invalid gitfile.
+  assert.equal(lines.filter((line) => line.startsWith("BGG_TRACE ")).length, 5);
+  assert.deepEqual(read("scan", { roots: [repo, skipped] }), [
+    repo,
+    nested,
+    worktree,
+    skipped,
     join(repo, "vendor", "shared"),
   ]);
   assert.equal(read("info", {}, nested).current, "main");

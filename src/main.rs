@@ -1,14 +1,15 @@
 mod graph;
+mod scan;
 
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::{BTreeSet, VecDeque},
-    fs, io,
+    collections::BTreeSet,
+    io,
     path::PathBuf,
     process::{Command, Output},
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 #[derive(Deserialize)]
@@ -110,78 +111,6 @@ fn git(args: &[&str]) -> Result<String> {
         bail!("{}", String::from_utf8_lossy(&data.stderr).trim())
     }
     Ok(String::from_utf8_lossy(&data.stdout).into_owned())
-}
-
-fn emit_scan(path: &PathBuf, found: usize) {
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| path.to_string_lossy().into_owned());
-    eprintln!(
-        "BGG_SCAN {}",
-        json!({ "name": name, "path": path.to_string_lossy(), "found": found })
-    );
-}
-
-// Breadth-first walk so parent and sibling repositories are discovered before
-// deeply nested ones. Do not stop at the first .git: submodules and linked
-// worktrees use a file, and nested repositories still need to be found.
-fn scan(roots: Vec<PathBuf>) -> Result<Value> {
-    let mut pending = VecDeque::new();
-    for root in roots {
-        pending.push_back(root.canonicalize()?);
-    }
-    let mut visited = BTreeSet::new();
-    let mut repos = BTreeSet::new();
-    let mut last_error = None;
-    let mut last_emit = Instant::now() - Duration::from_millis(80);
-    while let Some(dir) = pending.pop_front() {
-        if !visited.insert(dir.clone()) {
-            continue;
-        }
-        if last_emit.elapsed() >= Duration::from_millis(50) {
-            emit_scan(&dir, repos.len());
-            last_emit = Instant::now();
-        }
-        if dir.join(".git").exists() {
-            let result = execute_git(&["rev-parse", "--show-toplevel"], Some(&dir))?;
-            if result.status.success() {
-                let root = PathBuf::from(
-                    String::from_utf8_lossy(&result.stdout).trim_end_matches(['\r', '\n']),
-                );
-                if root.canonicalize().ok().as_ref() == Some(&dir) {
-                    repos.insert(dir.clone());
-                    emit_scan(&dir, repos.len());
-                    last_emit = Instant::now();
-                } else {
-                    last_error = Some(format!("Unexpected Git root: {}", root.display()));
-                }
-            } else {
-                last_error = Some(String::from_utf8_lossy(&result.stderr).trim().to_owned());
-            }
-        }
-        let Ok(entries) = fs::read_dir(dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            if !entry.file_type().is_ok_and(|t| t.is_dir()) {
-                continue;
-            }
-            match entry.file_name().to_str() {
-                Some(
-                    ".git" | "node_modules" | "target" | ".venv" | ".next" | ".cache" | "dist"
-                    | "vendor-cache",
-                ) => continue,
-                _ => pending.push_back(entry.path()),
-            }
-        }
-    }
-    if repos.is_empty() {
-        if let Some(err) = last_error {
-            bail!("{}", err)
-        }
-    }
-    Ok(json!(repos))
 }
 
 fn valid_hash(hash: &str) -> bool {
@@ -362,7 +291,7 @@ fn blob(hash: &str, path: &str) -> Result<Value> {
 
 fn main() -> Result<()> {
     let result = match serde_json::from_reader(io::stdin().lock())? {
-        Request::Scan { roots } => scan(roots),
+        Request::Scan { roots } => scan::scan(roots),
         Request::Info => info(),
         Request::Log { filters, limit } => log(filters, limit),
         Request::Detail { hash, parent } => detail(&hash, parent),

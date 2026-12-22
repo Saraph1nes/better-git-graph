@@ -1,4 +1,4 @@
-import type { Request, Filters } from "../extension/types";
+import type { Request, Filters, Repo } from "../extension/types";
 
 export interface ViewState {
   filters: Filters;
@@ -29,15 +29,20 @@ export const initial: Filters = {
   days: 0,
   path: "",
 };
+type ScanHandler = (progress: { name: string; found: number; repo?: Repo }) => void;
 const pending = new Map<
   number,
-  { resolve: (v: any) => void; reject: (error: Error) => void }
+  {
+    resolve: (v: any) => void;
+    reject: (error: Error) => void;
+    onScan?: ScanHandler;
+  }
 >();
 let serial = 0;
-export function request<T>(request: Request): Promise<T> {
+export function request<T>(request: Request, onScan?: ScanHandler): Promise<T> {
   return new Promise((resolve, reject) => {
     const id = ++serial;
-    pending.set(id, { resolve, reject });
+    pending.set(id, { resolve, reject, onScan });
     host.postMessage({ id, request });
   });
 }
@@ -46,14 +51,12 @@ window.addEventListener("message", ({ data }) => {
     window.dispatchEvent(new Event("rescan"));
     return;
   }
-  if (data.scanProgress) {
-    window.dispatchEvent(
-      new CustomEvent("scanProgress", { detail: data.scanProgress }),
-    );
-    return;
-  }
   const callback = pending.get(data.id);
   if (!callback) return;
+  if (data.scanProgress) {
+    callback.onScan?.(data.scanProgress);
+    return;
+  }
   pending.delete(data.id);
   if (data.error) callback.reject(new Error(data.error));
   else callback.resolve(data.result);

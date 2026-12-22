@@ -54,6 +54,12 @@ export function activate(ctx: vscode.ExtensionContext) {
     cwd: string,
     request: { method: string; [key: string]: unknown },
     operation: string,
+    onScan?: (event: {
+      name: string;
+      path: string;
+      found: number;
+      verified: boolean;
+    }) => void,
   ): Promise<T> {
     const tracePrefix = "BGG_TRACE ";
     const scanPrefix = "BGG_SCAN ";
@@ -96,8 +102,7 @@ export function activate(ctx: vscode.ExtensionContext) {
         createInterface({ input: child.stderr }).on("line", (line) => {
           if (line.startsWith(scanPrefix)) {
             try {
-              const progress = JSON.parse(line.slice(scanPrefix.length));
-              void panel?.postMessage({ scanProgress: progress });
+              onScan?.(JSON.parse(line.slice(scanPrefix.length)));
             } catch {
               /* ignore malformed progress */
             }
@@ -173,7 +178,7 @@ export function activate(ctx: vscode.ExtensionContext) {
       panel = web;
       let allowed = new Set<string>();
       let generation = 0;
-      async function dispatch(req: Request) {
+      async function dispatch(req: Request, requestId: number) {
         if (req.method === "openSettings") return openSettings();
         if (req.method === "aiLabel") return ai.current();
         if (req.method === "getLang") return getLang();
@@ -186,16 +191,7 @@ export function activate(ctx: vscode.ExtensionContext) {
           const id = ++generation;
           const folders = vscode.workspace.workspaceFolders ?? [];
           const roots = folders.map((f) => f.uri.fsPath);
-          const paths = roots.length
-            ? await run<string[]>(
-                roots[0],
-                { method: "scan", roots },
-                operation,
-              )
-            : [];
-          if (generation !== id) throw Error("Workspace changed");
-          allowed = new Set(paths);
-          return paths.map((path): Repo => {
+          function describe(path: string): Repo {
             const folder = folders.find(
               (f) =>
                 path === f.uri.fsPath || path.startsWith(f.uri.fsPath + sep),
@@ -211,7 +207,30 @@ export function activate(ctx: vscode.ExtensionContext) {
                   : [folder.name, rel].filter(Boolean).join("/")
                 : path,
             };
-          });
+          }
+          const paths = roots.length
+            ? await run<string[]>(
+                roots[0],
+                { method: "scan", roots },
+                operation,
+                ({ name, path, found, verified }) => {
+                  if (generation !== id) return;
+                  // Ordinary progress paths are not necessarily repositories.
+                  if (verified) allowed.add(path);
+                  void web.postMessage({
+                    id: requestId,
+                    scanProgress: {
+                      name,
+                      found,
+                      repo: verified ? describe(path) : undefined,
+                    },
+                  });
+                },
+              )
+            : [];
+          if (generation !== id) throw Error("Workspace changed");
+          allowed = new Set(paths);
+          return paths.map(describe);
         }
         if (!("repo" in req) || !allowed.has(req.repo))
           throw Error("Refresh the repository list.");
@@ -265,7 +284,7 @@ export function activate(ctx: vscode.ExtensionContext) {
       });
       const onMessage = web.onDidReceiveMessage(async ({ id, request }) => {
         try {
-          const result = await dispatch(request);
+          const result = await dispatch(request, id);
           if (request.method === "explain")
             void web.postMessage({ aiLabel: ai.current() });
           await web.postMessage({ id, result });
@@ -277,6 +296,7 @@ export function activate(ctx: vscode.ExtensionContext) {
         }
       });
       view.onDidDispose(() => {
+        generation++;
         if (panel === web) panel = undefined;
         onFolders.dispose();
         onConfig.dispose();

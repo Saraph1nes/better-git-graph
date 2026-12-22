@@ -71,20 +71,38 @@ function App() {
   const [version, setVersion] = useState(0);
   useEffect(() => {
     let ignore = false;
+    const discovered: Repo[] = [];
+    let hasCurrent = false;
+    let displayedCount = 0;
+    let pendingFrame = 0;
     const rescan = () => setRefresh((r) => r + 1);
-    const onScan = (event: Event) => {
-      const detail = (event as CustomEvent<{ name?: string; found?: number }>)
-        .detail;
-      if (detail?.name) setScanName(detail.name);
-      if (typeof detail?.found === "number") setScanFound(detail.found);
-    };
     window.addEventListener("rescan", rescan);
-    window.addEventListener("scanProgress", onScan);
     setScanning(true);
     setScanName("");
     setScanFound(0);
     setError("");
-    request<Repo[]>({ method: "scan" })
+    request<Repo[]>({ method: "scan" }, ({ name, found, repo }) => {
+      if (ignore) return;
+      // Keep the existing picker during refresh. On first open, wait for the
+      // saved repo (if any) instead of briefly loading another repo's history.
+      if (repo && refresh === 0) {
+        discovered.push(repo);
+        if (!state.current) {
+          setCurrent((state.current = repo.id));
+          persist();
+        }
+        hasCurrent ||= repo.id === state.current;
+      }
+      cancelAnimationFrame(pendingFrame);
+      pendingFrame = requestAnimationFrame(() => {
+        setScanName(name);
+        setScanFound(found);
+        if (hasCurrent && discovered.length !== displayedCount) {
+          displayedCount = discovered.length;
+          setRepos(discovered.slice());
+        }
+      });
+    })
       .then((results) => {
         if (ignore) return;
         setRepos(results);
@@ -92,18 +110,19 @@ function App() {
           setCurrent((state.current = results[0]?.id ?? ""));
           persist();
         }
-        setVersion((v) => v + 1);
+        if (refresh !== 0) setVersion((v) => v + 1);
       })
       .catch((e) => {
         if (!ignore) setError(e.message);
       })
       .finally(() => {
+        cancelAnimationFrame(pendingFrame);
         if (!ignore) setScanning(false);
       });
     return () => {
       ignore = true;
+      cancelAnimationFrame(pendingFrame);
       window.removeEventListener("rescan", rescan);
-      window.removeEventListener("scanProgress", onScan);
     };
   }, [refresh]);
   const reload = () => setRefresh((r) => r + 1);
