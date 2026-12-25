@@ -306,17 +306,47 @@ fn log(filters: Filters, limit: usize) -> Result<Value> {
     Ok(json!({"rows":rows,"graph":graph,"more":more}))
 }
 
+fn containing_branches(hash: &str) -> Result<Vec<String>> {
+    let mut branches = Vec::new();
+    if git(&["rev-parse", "--verify", "HEAD"])
+        .ok()
+        .is_some_and(|head| head.trim() == hash)
+    {
+        branches.push("HEAD".into());
+    }
+    let refs = git(&[
+        "for-each-ref",
+        "--contains",
+        hash,
+        "--format=%(refname)",
+        "refs/heads",
+        "refs/remotes",
+    ])?;
+    for name in refs.lines() {
+        // Remote HEAD is a symbolic pointer, not a distinct branch tip.
+        if name.ends_with("/HEAD") {
+            continue;
+        }
+        let short = name
+            .strip_prefix("refs/heads/")
+            .or_else(|| name.strip_prefix("refs/remotes/"))
+            .unwrap_or(name);
+        branches.push(short.into());
+    }
+    Ok(branches)
+}
+
 fn detail(hash: &str, parent: usize) -> Result<Value> {
     ensure!(valid_hash(hash), "Invalid revision");
     let data = git(&[
         "show",
         "-s",
-        "--format=%P%x00%an%x00%ae%x00%aI%x00%B",
+        "--format=%P%x00%an%x00%ae%x00%aI%x00%D%x00%B",
         hash,
         "--",
     ])?;
-    let fields: Vec<_> = data.splitn(5, '\0').collect();
-    ensure!(fields.len() == 5, "Invalid commit");
+    let fields: Vec<_> = data.splitn(6, '\0').collect();
+    ensure!(fields.len() == 6, "Invalid commit");
     let parents: Vec<_> = fields[0].split_whitespace().collect();
     let mut args = vec![
         "diff-tree",
@@ -348,7 +378,8 @@ fn detail(hash: &str, parent: usize) -> Result<Value> {
     }
     Ok(
         json!({"hash":hash,"parents":parents,"author":fields[1],"email":fields[2],"date":fields[3],
-        "message":fields[4].trim_end(),"files":files}),
+        "refs":fields[4],"message":fields[5].trim_end(),"files":files,
+        "branches":containing_branches(hash)?}),
     )
 }
 

@@ -64,7 +64,9 @@ try {
     read("log", { filters: { ...filters, ...patch }, limit: 100 });
   assert.equal(log().rows.length, 0);
   const root = commit("README.md", "# Map\n", "Start the map");
-  assert.equal(read("detail", { hash: root, parent: 0 }).files[0].status, "A");
+  const rootDetail = read("detail", { hash: root, parent: 0 });
+  assert.equal(rootDetail.files[0].status, "A");
+  assert.deepEqual(rootDetail.branches, ["HEAD", "main"]);
   for (const subject of [
     "Add a route planner",
     "Record the active station",
@@ -93,6 +95,13 @@ try {
   commit("LICENSE", "MIT\n", "Add a license");
   git(repo, "merge", "--no-ff", "-qm", "Merge route search", "feature/search");
   const merge = git(repo, "rev-parse", "HEAD");
+  const mergeDetail = read("detail", { hash: merge, parent: 0 });
+  assert.match(mergeDetail.refs, /HEAD -> main/);
+  assert.deepEqual(mergeDetail.branches, ["HEAD", "main"]);
+  assert.deepEqual(read("detail", { hash: first, parent: 0 }).branches, [
+    "feature/search",
+    "main",
+  ]);
   const newPath = "src/search/routes.ts";
   git(repo, "mv", path, newPath);
   git(repo, "commit", "-qm", "Rename the route lookup module");

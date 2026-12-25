@@ -28,6 +28,7 @@ import { HistoryList } from "./History";
 import { SearchSelect } from "./SearchSelect";
 import { Logs } from "./Logs";
 import { Details } from "./Details";
+import { remoteNames } from "./refs";
 import "./style.css";
 
 function defaultLang(): Lang {
@@ -304,6 +305,7 @@ function Workspace({
     update(fileHistory ? { query: "", author: "", days: 0 } : initial);
   const lines = fileHistory?.lines;
   const currentBranch = "refs/heads/" + info?.current;
+  const remotes = remoteNames(info?.branches);
   const leftWidth = !left ? "34px" : !right ? "calc(100% - 34px)" : split + "%";
   return (
     <main style={{ gridTemplateColumns: leftWidth + " 1fr" }}>
@@ -527,6 +529,7 @@ function Workspace({
                         target,
                       }).catch((e) => setError(e.message));
                     }}
+                    remotes={remotes}
                   />
                 ) : (
                   !pending &&
@@ -580,7 +583,12 @@ function Workspace({
         </header>
         {right &&
           (selected ? (
-            <Details key={selected} hash={selected} repo={repo} />
+            <Details
+              key={selected}
+              hash={selected}
+              repo={repo}
+              remotes={remotes}
+            />
           ) : (
             <div className="empty">{t.selectCommit}</div>
           ))}

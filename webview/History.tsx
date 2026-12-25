@@ -1,4 +1,5 @@
 import { useState, useLayoutEffect, useRef } from "react";
+import { GitBranch, Tag } from "lucide-react";
 import type {
   Commit,
   CommitAction,
@@ -10,6 +11,7 @@ import type { ViewState } from "./api";
 import { persist } from "./api";
 import { CommitContextMenu } from "./CommitContextMenu";
 import { useI18n } from "./i18n";
+import { parseRefs } from "./refs";
 
 const height = 28;
 const colors = [
@@ -22,6 +24,19 @@ const colors = [
 ];
 const x = (i: number) => 10 + i * 16;
 const tint = (i: number) => colors[i % colors.length];
+
+function formatCommitDate(iso: string, lang: "zh" | "en") {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString(lang === "zh" ? "zh-CN" : "en-US", {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: lang === "zh",
+  });
+}
 
 function Graph({ row }: { row: Lane }) {
   const width =
@@ -55,31 +70,39 @@ function Graph({ row }: { row: Lane }) {
   );
 }
 
-function RefLabels({ refs, branch }: { refs: string; branch: string }) {
-  const names = refs.split(", ");
+function RefLabels({
+  refs,
+  branch,
+  remotes,
+}: {
+  refs: string;
+  branch: string;
+  remotes: string[];
+}) {
+  const labels = parseRefs(refs, remotes);
   const selected = branch.replace(/^refs\/(heads|remotes)\//, "");
   const index = selected
-    ? names.findIndex((name) => name.replace(/^HEAD -> /, "") === selected)
+    ? labels.findIndex((label) => label.name === selected)
     : -1;
-  if (index > 0) names.unshift(...names.splice(index, 1));
-  const visible = names.length > 3 ? names.slice(0, 1) : names;
+  if (index > 0) labels.unshift(...labels.splice(index, 1));
+  const visible = labels.length > 3 ? labels.slice(0, 3) : labels;
   return (
     <span className="refs">
-      {visible.map((ref) => (
-        <span
-          key={ref}
-          title={ref}
-          className={ref.startsWith("tag:") ? "tag" : ""}
-        >
-          {ref.replace(/^HEAD -> /, "✓ ")}
+      {visible.map((label) => (
+        <span key={label.key} title={label.title} className={label.kind}>
+          {label.kind === "tag" ? <Tag /> : <GitBranch />}
+          <span className="truncate">{label.name}</span>
         </span>
       ))}
-      {names.length > visible.length && (
+      {labels.length > visible.length && (
         <span
           className="refCount"
-          title={names.slice(visible.length).join("\n")}
+          title={labels
+            .slice(visible.length)
+            .map((label) => label.name)
+            .join("\n")}
         >
-          +{names.length - visible.length}
+          +{labels.length - visible.length}
         </span>
       )}
     </span>
@@ -94,6 +117,7 @@ interface Props {
   more: () => void;
   onCommitAction: (commit: Commit, action: CommitAction) => void;
   onCompareFile: (hash: string, target: CompareTarget) => void;
+  remotes: string[];
 }
 export function HistoryList({
   data,
@@ -103,8 +127,9 @@ export function HistoryList({
   more,
   onCommitAction,
   onCompareFile,
+  remotes,
 }: Props) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const element = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState(view.scroll);
   const [size, setSize] = useState(560);
@@ -174,21 +199,21 @@ export function HistoryList({
       <div style={{ height: rows.length * height, position: "relative" }}>
         {rows.slice(start, end).map((c, k) => {
           const i = k + start;
+          const merge = c.parents.length > 1;
+          const when = formatCommitDate(c.date, lang);
           return (
             <div
               key={c.hash}
               role="option"
               aria-selected={selected === c.hash}
-              className={"commit " + (i % 2 ? "stripe" : "")}
+              className={
+                "commit" +
+                (i % 2 ? " stripe" : "") +
+                (merge ? " is-merge" : "")
+              }
               style={{ top: i * height, height }}
               title={
-                c.subject +
-                "\n" +
-                c.author +
-                " · " +
-                new Date(c.date).toLocaleString() +
-                " · " +
-                c.hash
+                c.subject + "\n" + c.author + " · " + when + " · " + c.hash
               }
               onClick={() => select(c.hash)}
               onContextMenu={(e) => {
@@ -198,15 +223,26 @@ export function HistoryList({
               }}
             >
               <Graph row={graph[i]} />
-              {c.refs && (
-                <RefLabels refs={c.refs} branch={view.filters.branch} />
-              )}
-              {c.parents.length > 1 && (
-                <span className="merge" title={t.mergeTitle}>
-                  M
+              <span className="commit-main">
+                <span className="truncate commit-subject">
+                  {c.subject || t.noSubject}
                 </span>
-              )}
-              <span className="truncate">{c.subject || t.noSubject}</span>
+                {c.refs && (
+                  <RefLabels
+                    refs={c.refs}
+                    branch={view.filters.branch}
+                    remotes={remotes}
+                  />
+                )}
+              </span>
+              <span className="commit-meta">
+                <span className="commit-author" title={c.author}>
+                  {c.author}
+                </span>
+                <time className="commit-date" dateTime={c.date}>
+                  {when}
+                </time>
+              </span>
             </div>
           );
         })}

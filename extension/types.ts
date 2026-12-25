@@ -31,10 +31,11 @@ export type Lane = {
 export type History = { rows: Commit[]; graph: Lane[]; more: boolean };
 export type Change = { path: string; before: string; status: string };
 export type CompareTarget = "commit" | "head" | "local";
-export type Detail = Omit<Commit, "subject" | "refs"> & {
+export type Detail = Omit<Commit, "subject"> & {
   message: string;
   email: string;
   files: Change[];
+  branches: string[];
 };
 export type CommitAction =
   | "copyHash"

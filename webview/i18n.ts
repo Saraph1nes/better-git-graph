@@ -84,6 +84,8 @@ const zh = {
   searchParents: "搜索父提交...",
   parentLabel: "父提交",
   noFilesChanged: "没有文件变更。",
+  fileCountOne: "1 个文件",
+  fileCount: "{count} 个文件",
   openDiff: "打开差异对比",
   copyCommitHash: "复制提交哈希",
   copied: "已复制",
@@ -101,6 +103,10 @@ const zh = {
   copyRelativePath: "复制相对路径",
   copyAbsolutePath: "复制绝对路径",
   copyPathFailed: "无法复制路径。",
+  containedInOneBranch: "在 1 个分支中",
+  containedInBranches: "在 {count} 个分支中",
+  showAllBranches: "全部显示",
+  hideBranches: "隐藏",
 
   // Logs
   recentCommands: "最近执行的命令",
@@ -195,6 +201,8 @@ const en: typeof zh = {
   searchParents: "Search parents...",
   parentLabel: "Parent",
   noFilesChanged: "No files changed.",
+  fileCountOne: "1 file",
+  fileCount: "{count} files",
   openDiff: "Open diff",
   copyCommitHash: "Copy commit hash",
   copied: "Copied",
@@ -212,6 +220,10 @@ const en: typeof zh = {
   copyRelativePath: "Copy Relative Path",
   copyAbsolutePath: "Copy Absolute Path",
   copyPathFailed: "Could not copy path.",
+  containedInOneBranch: "In 1 branch",
+  containedInBranches: "In {count} branches",
+  showAllBranches: "Show all",
+  hideBranches: "Hide",
 
   // Logs
   recentCommands: "Recent commands",

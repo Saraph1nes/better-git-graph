@@ -18,9 +18,11 @@ import {
   FileText,
   Folder,
   FolderOpen,
+  GitBranch,
   GitCommitHorizontal,
   Sparkles,
   Settings2,
+  Tag,
   UserRound,
 } from "lucide-react";
 import type { Detail, Change, CompareTarget } from "../extension/types";
@@ -28,6 +30,7 @@ import { FileCompareItems } from "./FileCompareItems";
 import { SearchSelect } from "./SearchSelect";
 import { request } from "./api";
 import { useI18n } from "./i18n";
+import { parseRefs } from "./refs";
 
 type Tree = {
   folders: Map<string, Tree>;
@@ -279,6 +282,24 @@ function compactFolder(dir: string, node: Tree): { label: string; node: Tree } {
   return { label, node: current };
 }
 
+function countFiles(node: Tree): number {
+  return (
+    node.files.length +
+    [...node.folders.values()].reduce((sum, child) => sum + countFiles(child), 0)
+  );
+}
+
+function repoName(repo: string) {
+  return repo.replace(/[\\/]$/, "").split(/[/\\]/).pop() || repo;
+}
+
+function wrapRepoTree(repo: string, root: Tree): Tree {
+  return {
+    folders: new Map([[repoName(repo), root]]),
+    files: [],
+  };
+}
+
 function FileRow({
   file,
   name,
@@ -349,28 +370,13 @@ function FileTree({
   open: (i: number, target?: CompareTarget) => void;
   onCopyFailed: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <>
       {[...node.folders].map(([dir, sub]) => {
         const compact = compactFolder(dir, sub);
         const full = prefix ? prefix + "/" + compact.label : compact.label;
-        if (
-          compact.node.folders.size === 0 &&
-          compact.node.files.length === 1
-        ) {
-          const item = compact.node.files[0];
-          return (
-            <FileRow
-              key={item.index}
-              file={item.file}
-              name={compact.label + "/" + item.name}
-              index={item.index}
-              repo={repo}
-              open={open}
-              onCopyFailed={onCopyFailed}
-            />
-          );
-        }
+        const count = countFiles(compact.node);
         return (
           <details key={full} open>
             <summary>
@@ -380,6 +386,11 @@ function FileTree({
                 <Folder className="closed" />
                 <FolderOpen className="opened" />
                 <MiddlePath path={compact.label} />
+                <small className="file-count">
+                  {count === 1
+                    ? t.fileCountOne
+                    : t.fileCount.replace("{count}", String(count))}
+                </small>
               </HoverPath>
             </summary>
             <div className="indent">
@@ -409,7 +420,51 @@ function FileTree({
   );
 }
 
-export function Details({ repo, hash }: { repo: string; hash: string }) {
+function ContainedBranches({ branches }: { branches: string[] }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const label =
+    branches.length === 1
+      ? t.containedInOneBranch
+      : t.containedInBranches.replace("{count}", String(branches.length));
+  const canToggle = branches.length > 1;
+  return (
+    <div className="contained-branches">
+      <div className="contained-branches-head">
+        <span className="truncate">
+          {label}
+          {!open && ": " + branches.join(", ")}
+          {open && ":"}
+        </span>
+        {canToggle && (
+          <button
+            className="contained-branches-toggle"
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? t.hideBranches : t.showAllBranches}
+          </button>
+        )}
+      </div>
+      {open && (
+        <ul>
+          {branches.map((branch) => (
+            <li key={branch}>{branch}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function Details({
+  repo,
+  hash,
+  remotes,
+}: {
+  repo: string;
+  hash: string;
+  remotes: string[];
+}) {
   const { t } = useI18n();
   const [model, setModel] = useState("VS Code");
   useEffect(() => {
@@ -442,7 +497,10 @@ export function Details({ repo, hash }: { repo: string; hash: string }) {
   const [treeSize, setTreeSize] = useState(44);
   const [confirm, setConfirm] = useState(false);
   const [remember, setRemember] = useState(false);
-  const root = useMemo(() => tree(detail?.files ?? []), [detail]);
+  const root = useMemo(
+    () => wrapRepoTree(repo, tree(detail?.files ?? [])),
+    [detail, repo],
+  );
   useEffect(() => {
     let ignore = false;
     setError("");
@@ -541,6 +599,19 @@ export function Details({ repo, hash }: { repo: string; hash: string }) {
           <CalendarDays />
           {new Date(detail.date).toLocaleString()}
         </div>
+        {detail.refs && (
+          <div className="detail-refs">
+            {parseRefs(detail.refs, remotes).map((label) => (
+              <span key={label.key} title={label.title} className={label.kind}>
+                {label.kind === "tag" ? <Tag /> : <GitBranch />}
+                {label.name}
+              </span>
+            ))}
+          </div>
+        )}
+        {detail.branches.length > 0 && (
+          <ContainedBranches branches={detail.branches} />
+        )}
         <button
           className="meta hash"
           title={t.copyCommitHash}
